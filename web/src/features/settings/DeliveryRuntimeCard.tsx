@@ -1,9 +1,12 @@
+import { Alert, AlertDescription } from "@hx/ui/ui/alert";
+import { Badge } from "@hx/ui/ui/badge";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
 import { Spin } from "@hx/ui/ui/spin";
-import React, { useCallback, useEffect, useState } from "react";
+import type React from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { IconActivity, IconDatabase, IconRefresh } from "../../components/icons";
+import { SettingsSection, type StatusTone } from "./SettingsControls";
 
 interface RuntimeStatus {
   polling: {
@@ -35,19 +38,25 @@ interface RuntimeStatus {
 interface StatusItemProps {
   label: string;
   value: string;
-  tone?: "normal" | "success" | "danger";
+  tone?: StatusTone;
 }
 
-const StatusItem: React.FC<StatusItemProps> = ({ label, value, tone = "normal" }) => {
-  const toneClass: string =
-    tone === "success" ? "text-gh-success" : tone === "danger" ? "text-gh-danger" : "text-gh-text";
-  return (
-    <div className="min-w-0 px-3 py-2.5 border-r last:border-r-0 border-gh-border">
-      <div className="text-[11px] text-gh-text-muted">{label}</div>
-      <div className={`mt-1 text-sm font-medium truncate ${toneClass}`}>{value}</div>
-    </div>
-  );
-};
+const TONE_DOT = { success: "success", destructive: "destructive" } as const;
+
+const StatusItem: React.FC<StatusItemProps> = ({ label, value, tone = "default" }) => (
+  <div className="min-w-0 border-b px-3 py-2.5 last:border-b-0 sm:border-r sm:border-b-0 sm:last:border-r-0">
+    <dt className="text-[11px] text-muted-foreground">{label}</dt>
+    <dd className="mt-1 truncate text-sm font-medium">
+      {tone === "success" || tone === "destructive" ? (
+        <Badge variant="outline" dot={TONE_DOT[tone]}>
+          {value}
+        </Badge>
+      ) : (
+        value
+      )}
+    </dd>
+  </div>
+);
 
 export const DeliveryRuntimeCard: React.FC = () => {
   const [status, setStatus] = useState<RuntimeStatus | null>(null);
@@ -70,25 +79,24 @@ export const DeliveryRuntimeCard: React.FC = () => {
     void loadStatus();
   }, [loadStatus]);
 
-  const pollingTone: StatusItemProps["tone"] = status?.polling.enabled ? "success" : "normal";
-  const deliveryTone: StatusItemProps["tone"] = status?.deliveries.failed ? "danger" : "success";
-  const poolTone: StatusItemProps["tone"] = status?.pool.enabled ? "success" : "normal";
+  const pollingTone: StatusTone = status?.polling.enabled ? "success" : "default";
+  const deliveryTone: StatusTone = status?.deliveries.failed ? "destructive" : "success";
+  const poolTone: StatusTone = status?.pool.enabled ? "success" : "default";
 
   return (
-    <Card className="block py-0 p-5">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <div>
-          <h4 className="text-xs font-semibold text-gh-text-muted uppercase tracking-wider">
-            运行状态
-          </h4>
-          <p className="mt-1 text-xs text-gh-text-secondary">轮询、消息投递和外部邮箱池</p>
-        </div>
-        <Button disabled={isLoading} variant="ghost" size="sm" onClick={loadStatus}>
-          {isLoading && <Spin size="sm" />}
-          <IconRefresh size={13} /> 刷新
+    <SettingsSection
+      title="运行状态"
+      icon={<IconActivity size={14} />}
+      description="轮询、消息投递和外部邮箱池"
+      contentClassName="space-y-3"
+      action={
+        <Button disabled={isLoading} variant="ghost" size="sm" onClick={() => void loadStatus()}>
+          {isLoading ? <Spin size="sm" /> : <IconRefresh size={13} />}
+          刷新
         </Button>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 rounded-md border border-gh-border bg-gh-canvas-inset overflow-hidden">
+      }
+    >
+      <dl className="grid grid-cols-1 overflow-hidden rounded-md border bg-muted/40 sm:grid-cols-3">
         <StatusItem
           label="邮件轮询"
           value={
@@ -112,18 +120,21 @@ export const DeliveryRuntimeCard: React.FC = () => {
           }
           tone={poolTone}
         />
-      </div>
+      </dl>
       {(error || status?.polling.last_error || status?.deliveries.last_error) && (
-        <div className="mt-3 flex items-start gap-2 text-xs text-gh-danger">
-          <IconActivity size={13} className="mt-0.5 shrink-0" />
-          <span>{error || status?.polling.last_error || status?.deliveries.last_error}</span>
-        </div>
+        <Alert variant="destructive">
+          <IconActivity size={13} />
+          <AlertDescription className="break-all text-xs">
+            {error || status?.polling.last_error || status?.deliveries.last_error}
+          </AlertDescription>
+        </Alert>
       )}
       {status?.pool.enabled && !status.pool.api_key_configured && (
-        <div className="mt-3 flex items-center gap-2 text-xs text-gh-warning">
-          <IconDatabase size={13} /> 请先在 API 安全中生成外部 API Key
-        </div>
+        <Alert variant="warning">
+          <IconDatabase size={13} />
+          <AlertDescription className="text-xs">请先在 API 安全中生成外部 API Key</AlertDescription>
+        </Alert>
       )}
-    </Card>
+    </SettingsSection>
   );
 };

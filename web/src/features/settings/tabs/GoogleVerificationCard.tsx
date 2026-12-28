@@ -1,13 +1,14 @@
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
 import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
+import { Empty, EmptyTitle } from "@hx/ui/ui/empty";
+import { Skeleton } from "@hx/ui/ui/skeleton";
 import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import type { ChangeEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { IconGlobe, IconTrash, IconUpload } from "../../../components/icons";
-import { SectionHeader } from "../SettingsControls";
+import { SettingsSection } from "../SettingsControls";
 import type { Toast } from "../types";
 
 interface GoogleVerificationFile {
@@ -41,7 +42,6 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
 
   useEffect(() => {
     void loadFiles();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -84,33 +84,30 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
 
   return (
     <>
-      <Card className="block py-0 p-5">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gh-accent/10 text-gh-accent">
-            <IconGlobe size={16} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <SectionHeader>Google 站点验证</SectionHeader>
-            <p className="-mt-2 text-xs leading-5 text-gh-text-secondary">
-              在 Google Search Console 选择「HTML 文件」方式验证站点所有权，下载生成的
-              google&lt;hash&gt;.html 文件后在此上传；系统会在站点根路径公开提供该文件，供 Google
-              完成验证。
-            </p>
-          </div>
-        </div>
-
+      <SettingsSection
+        title="Google 站点验证"
+        icon={<IconGlobe size={14} />}
+        description={
+          <>
+            在 Google Search Console 选择「HTML 文件」方式验证站点所有权，下载生成的
+            google&lt;hash&gt;.html 文件后在此上传；系统会在站点根路径公开提供该文件，供 Google
+            完成验证。
+          </>
+        }
+        contentClassName="space-y-4"
+      >
         {isLoading ? (
-          <div className="mt-4 text-sm text-gh-text-secondary">加载中...</div>
+          <Skeleton className="h-14 w-full" aria-busy="true" />
         ) : current ? (
-          <div className="mt-4 space-y-2">
-            <div className="flex min-w-0 items-center gap-2 rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-2">
+          <div className="space-y-2">
+            <div className="flex min-w-0 items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm text-gh-text">{current.filename}</div>
+                <div className="truncate text-sm">{current.filename}</div>
                 <a
                   href={current.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs text-gh-accent hover:underline"
+                  className="break-all text-xs text-brand underline-offset-4 hover:underline"
                 >
                   {window.location.origin}
                   {current.url}
@@ -125,17 +122,17 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
                 <IconTrash size={14} /> 删除
               </Button>
             </div>
-            <p className="text-xs leading-5 text-gh-text-secondary">
+            <p className="text-xs text-muted-foreground">
               验证地址需公开可访问。上传新的验证文件会替换当前文件。
             </p>
           </div>
         ) : (
-          <div className="mt-4 rounded-md border border-dashed border-gh-border bg-gh-canvas-inset px-4 py-6 text-center text-xs text-gh-text-secondary">
-            尚未上传验证文件
-          </div>
+          <Empty size="compact" variant="outline">
+            <EmptyTitle as="p">尚未上传验证文件</EmptyTitle>
+          </Empty>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gh-border pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           <Button
             variant="outline"
             size="sm"
@@ -145,7 +142,6 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
             <IconUpload size={13} /> 选择验证文件
           </Button>
           <Button
-            variant="default"
             size="sm"
             onClick={() => void handleUpload()}
             disabled={!selectedFile || isUploading}
@@ -162,19 +158,20 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
             aria-label="选择 Google 站点验证 HTML 文件"
           />
           {selectedFile && (
-            <span className="flex min-w-0 items-center gap-1 text-xs text-gh-text-secondary">
+            <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
               <span className="truncate">{selectedFile.name}</span>
-              <button
-                type="button"
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto px-1"
                 onClick={() => setSelectedFile(null)}
-                className="text-gh-accent hover:underline"
               >
                 移除
-              </button>
+              </Button>
             </span>
           )}
         </div>
-      </Card>
+      </SettingsSection>
 
       <ConfirmDialog
         open={pendingDelete !== null}

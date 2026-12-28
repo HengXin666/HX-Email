@@ -41,7 +41,8 @@ test("protects the workbench and recovers from a rejected login", async ({ page 
     .toBe(true);
 
   await page.goto("/settings");
-  await page.getByRole("button", { name: "自动化", exact: true }).click();
+  await page.getByRole("tab", { name: "自动化", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\?tab=automation$/);
   await expect(page.getByText("自动轮询", { exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

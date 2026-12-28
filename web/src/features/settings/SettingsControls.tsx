@@ -1,62 +1,68 @@
-import { motion } from "framer-motion";
+import { Alert, AlertDescription } from "@hx/ui/ui/alert";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Switch } from "@hx/ui/ui/switch";
 import type React from "react";
 import type { TestOutcome } from "./types";
 
-interface SettingsToggleProps {
-  enabled: boolean;
-  onChange: (isEnabled: boolean) => void;
-  disabled?: boolean;
+interface SettingsSectionProps {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  icon?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+  contentClassName?: string;
+  children: React.ReactNode;
 }
 
-export const SettingsToggle: React.FC<SettingsToggleProps> = ({
-  enabled,
-  onChange,
-  disabled = false,
+/**
+ * 设置页每一块: Card + 标题/说明/右上操作
+ * .agents/notes/implemented/feature/2026-12-29-web-settings-hx-ui.md
+ */
+export const SettingsSection: React.FC<SettingsSectionProps> = ({
+  title,
+  description,
+  icon,
+  action,
+  className,
+  contentClassName = "max-w-xl space-y-4",
+  children,
 }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={enabled}
-    disabled={disabled}
-    onClick={() => onChange(!enabled)}
-    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-      disabled ? "cursor-not-allowed opacity-50" : ""
-    } ${enabled ? "bg-gh-success" : "bg-gh-border"}`}
-  >
-    <motion.span
-      animate={{ x: enabled ? 20 : 2 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-      className="absolute top-0.5 block h-5 w-5 rounded-full bg-white shadow-md"
-    />
-  </button>
-);
-
-export const SectionHeader: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <h4 className="mb-3 mt-1 text-xs font-semibold uppercase tracking-wider text-gh-text-muted">
-    {children}
-  </h4>
+  <Card className={className}>
+    <CardHeader>
+      <CardTitle className="flex items-center gap-2">
+        {icon}
+        {title}
+      </CardTitle>
+      {description && <CardDescription>{description}</CardDescription>}
+      {action && <CardAction>{action}</CardAction>}
+    </CardHeader>
+    <CardContent className={contentClassName}>{children}</CardContent>
+  </Card>
 );
 
 export const TestResult: React.FC<{ result: TestOutcome | null }> = ({ result }) => {
   if (!result) return null;
   return (
-    <motion.div
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: "auto" }}
-      className={`mt-2 rounded-md border px-3 py-1.5 text-xs ${
-        result.success
-          ? "border-gh-success/30 bg-gh-success/10 text-gh-success"
-          : "border-gh-danger/30 bg-gh-danger/10 text-gh-danger"
-      }`}
-    >
-      {result.message}
-    </motion.div>
+    <Alert variant={result.success ? "success" : "destructive"}>
+      <AlertDescription className="break-all">{result.message}</AlertDescription>
+    </Alert>
   );
 };
 
-interface ToggleRowProps extends SettingsToggleProps {
+interface ToggleRowProps {
   label: string;
-  description: string;
+  description?: React.ReactNode;
+  enabled: boolean;
+  onChange: (isEnabled: boolean) => void;
+  disabled?: boolean;
 }
 
 export const ToggleRow: React.FC<ToggleRowProps> = ({
@@ -66,27 +72,38 @@ export const ToggleRow: React.FC<ToggleRowProps> = ({
   onChange,
   disabled,
 }) => (
-  <div className="flex items-center justify-between gap-4 rounded-md border border-gh-border bg-gh-canvas-inset p-3">
-    <div className="min-w-0">
-      <div className="text-sm text-gh-text">{label}</div>
-      <div className="text-xs text-gh-text-secondary">{description}</div>
-    </div>
-    <SettingsToggle enabled={enabled} onChange={onChange} disabled={disabled} />
-  </div>
+  <Field orientation="horizontal" label={label} description={description} disabled={disabled}>
+    <Switch checked={enabled} onCheckedChange={onChange} />
+  </Field>
 );
 
-export const SettingsTabFrame: React.FC<{
-  tabKey: string;
-  children: React.ReactNode;
-}> = ({ tabKey, children }) => (
-  <motion.div
-    key={tabKey}
-    initial={{ opacity: 0, y: 8 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -8 }}
-    transition={{ type: "spring", stiffness: 300, damping: 28 }}
-    className="space-y-5"
-  >
-    {children}
-  </motion.div>
+const TONE_CLASS = {
+  default: "text-foreground",
+  muted: "text-muted-foreground",
+  success: "text-success",
+  warning: "text-warning",
+  destructive: "text-destructive",
+} as const;
+
+export type StatusTone = keyof typeof TONE_CLASS;
+
+interface StatusRowProps {
+  icon: React.FC<{ size?: number; className?: string }>;
+  label: string;
+  value: React.ReactNode;
+  tone?: StatusTone;
+}
+
+export const StatusRow: React.FC<StatusRowProps> = ({
+  icon: Icon,
+  label,
+  value,
+  tone = "default",
+}) => (
+  <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2">
+    <dt className="flex items-center gap-2 text-sm">
+      <Icon size={12} className="text-muted-foreground" /> {label}
+    </dt>
+    <dd className={`min-w-0 truncate text-xs ${TONE_CLASS[tone]}`}>{value}</dd>
+  </div>
 );

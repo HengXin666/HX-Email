@@ -1,17 +1,30 @@
+import { Alert, AlertDescription } from "@hx/ui/ui/alert";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import { CopyField } from "@hx/ui/ui/copy-field";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
 import { Spin } from "@hx/ui/ui/spin";
-import { motion } from "framer-motion";
+import { Textarea } from "@hx/ui/ui/textarea";
 import type React from "react";
 import { useState } from "react";
 import { api } from "../../../api/client";
-import { IconCopy, IconKey, IconRefresh } from "../../../components/icons";
+import {
+  IconAlertTriangle,
+  IconDatabase,
+  IconKey,
+  IconRefresh,
+  IconShield,
+} from "../../../components/icons";
 import { maskValue } from "../../../pages/impl/settings_api";
-import { copyToClipboard } from "../../../utils/clipboard";
-import { SectionHeader, SettingsTabFrame, ToggleRow } from "../SettingsControls";
+import { SettingsSection, ToggleRow } from "../SettingsControls";
 import type { SettingsTabProps } from "../types";
+
+const POOL_ENDPOINTS = [
+  "POST /api/external/pool/claim-random",
+  "POST /api/external/pool/claim-release",
+  "POST /api/external/pool/claim-complete",
+  "GET /api/external/pool/stats",
+];
 
 export const ApiSecuritySettingsTab: React.FC<SettingsTabProps> = ({
   settings,
@@ -23,11 +36,6 @@ export const ApiSecuritySettingsTab: React.FC<SettingsTabProps> = ({
   const [isRevealing, setIsRevealing] = useState(false);
   const [isRotating, setIsRotating] = useState(false);
   const externalAPIKey: string = settings.external_api_key || "";
-
-  const handleCopyKey = async (value: string): Promise<void> => {
-    const didCopy: boolean = await copyToClipboard(value);
-    toast(didCopy ? "已复制到剪贴板" : "复制失败，请手动复制", didCopy ? "success" : "error");
-  };
 
   const handleReveal = async (): Promise<void> => {
     setIsRevealing(true);
@@ -61,108 +69,107 @@ export const ApiSecuritySettingsTab: React.FC<SettingsTabProps> = ({
     isPlaintextVisible && plaintextKey ? plaintextKey : maskValue(externalAPIKey, 6);
 
   return (
-    <SettingsTabFrame tabKey="apisecurity">
-      <Card className="block py-0 p-5">
-        <SectionHeader>外部 API Key</SectionHeader>
-        <div className="max-w-2xl space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-64 flex-1 overflow-hidden text-ellipsis rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-1.5 font-mono text-sm text-gh-text">
-              {visibleKey || "尚未生成"}
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void handleCopyKey(plaintextKey || externalAPIKey)}
-              disabled={!externalAPIKey}
-              aria-label="复制 API Key"
-              title="复制 API Key"
-            >
-              <IconCopy size={13} />
-            </Button>
-            <Button disabled={isRevealing} variant="outline" size="sm" onClick={handleReveal}>
-              {isRevealing && <Spin size="sm" />}
-              <IconKey size={13} /> 查看
-            </Button>
-            <Button disabled={isRotating} variant="outline" size="sm" onClick={handleRotate}>
-              {isRotating && <Spin size="sm" />}
-              <IconRefresh size={13} /> {externalAPIKey ? "轮换" : "生成"}
-            </Button>
-          </div>
-          {isPlaintextVisible && plaintextKey && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="rounded-md border border-gh-warning/30 bg-gh-warning/10 px-3 py-2 font-mono text-xs text-gh-warning"
-            >
+    <>
+      <SettingsSection
+        title="外部 API Key"
+        icon={<IconKey size={14} />}
+        contentClassName="max-w-2xl space-y-3"
+      >
+        <CopyField
+          aria-label="外部 API Key"
+          copyLabel="复制 API Key"
+          value={visibleKey || "尚未生成"}
+          copyValue={plaintextKey || externalAPIKey}
+          disabled={!externalAPIKey}
+          onCopy={() => toast("已复制到剪贴板", "success")}
+          onCopyError={() => toast("复制失败，请手动复制", "error")}
+          actions={
+            <>
+              <Button
+                disabled={isRevealing}
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleReveal()}
+              >
+                {isRevealing ? <Spin size="sm" /> : <IconKey size={13} />}
+                查看
+              </Button>
+              <Button
+                disabled={isRotating}
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleRotate()}
+              >
+                {isRotating ? <Spin size="sm" /> : <IconRefresh size={13} />}
+                {externalAPIKey ? "轮换" : "生成"}
+              </Button>
+            </>
+          }
+        />
+        {isPlaintextVisible && plaintextKey && (
+          <Alert variant="warning">
+            <IconAlertTriangle size={14} />
+            <AlertDescription className="text-xs">
               此 Key 具有邮箱池访问权限，请仅提供给受信任的调用方。
-            </motion.div>
-          )}
-        </div>
-      </Card>
+            </AlertDescription>
+          </Alert>
+        )}
+      </SettingsSection>
 
-      <Card className="block py-0 p-5">
-        <SectionHeader>额外 API Keys</SectionHeader>
-        <label className="block max-w-lg text-xs font-medium text-gh-text-muted">
-          JSON 字符串数组
-          <textarea
+      <SettingsSection title="额外 API Keys" icon={<IconKey size={14} />}>
+        <Field label="JSON 字符串数组">
+          <Textarea
             value={settings.external_api_keys || "[]"}
             onChange={(event) => setSetting("external_api_keys", event.target.value)}
             rows={4}
-            className="mt-1.5 w-full resize-y rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-1.5 font-mono text-sm text-gh-text focus:border-gh-accent focus:outline-hidden"
+            className="font-mono"
             placeholder={'["key-one", "key-two"]'}
           />
-        </label>
-      </Card>
+        </Field>
+      </SettingsSection>
 
-      <Card className="block py-0 p-5">
-        <SectionHeader>访问限制</SectionHeader>
-        <div className="max-w-lg space-y-3">
-          <Field label="每个 API Key 每分钟最大请求数" description="设为 0 表示不限制">
-            <Input
-              type="number"
-              min="0"
-              value={settings.external_api_rate_limit_per_minute || "60"}
-              onChange={(event) =>
-                setSetting("external_api_rate_limit_per_minute", event.target.value)
-              }
-            />
-          </Field>
-          <ToggleRow
-            label="隐藏原始邮件内容"
-            description="外部 API 响应中不返回原始正文"
-            enabled={settings.external_api_disable_raw_content === "true"}
-            onChange={(value) =>
-              setSetting("external_api_disable_raw_content", value ? "true" : "false")
+      <SettingsSection title="访问限制" icon={<IconShield size={14} />}>
+        <Field label="每个 API Key 每分钟最大请求数" description="设为 0 表示不限制">
+          <Input
+            type="number"
+            min="0"
+            value={settings.external_api_rate_limit_per_minute || "60"}
+            onChange={(event) =>
+              setSetting("external_api_rate_limit_per_minute", event.target.value)
             }
           />
-          <ToggleRow
-            label="禁用等待邮件接口"
-            description="关闭外部调用方的等待新邮件能力"
-            enabled={settings.external_api_disable_wait_message === "true"}
-            onChange={(value) =>
-              setSetting("external_api_disable_wait_message", value ? "true" : "false")
-            }
-          />
-        </div>
-      </Card>
+        </Field>
+        <ToggleRow
+          label="隐藏原始邮件内容"
+          description="外部 API 响应中不返回原始正文"
+          enabled={settings.external_api_disable_raw_content === "true"}
+          onChange={(value) =>
+            setSetting("external_api_disable_raw_content", value ? "true" : "false")
+          }
+        />
+        <ToggleRow
+          label="禁用等待邮件接口"
+          description="关闭外部调用方的等待新邮件能力"
+          enabled={settings.external_api_disable_wait_message === "true"}
+          onChange={(value) =>
+            setSetting("external_api_disable_wait_message", value ? "true" : "false")
+          }
+        />
+      </SettingsSection>
 
-      <Card className="block py-0 p-5">
-        <SectionHeader>外部邮箱池 API</SectionHeader>
-        <div className="max-w-lg space-y-3">
-          <ToggleRow
-            label="启用外部邮箱池"
-            description="允许携带 Authorization: Bearer (外部 API Key) 的服务领取、释放和完成邮箱任务"
-            enabled={settings.pool_external_enabled === "true"}
-            onChange={(value) => setSetting("pool_external_enabled", value ? "true" : "false")}
-          />
-          <div className="grid gap-1 rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-2 font-mono text-xs text-gh-text-secondary">
-            <span>POST /api/external/pool/claim-random</span>
-            <span>POST /api/external/pool/claim-release</span>
-            <span>POST /api/external/pool/claim-complete</span>
-            <span>GET /api/external/pool/stats</span>
-          </div>
-        </div>
-      </Card>
-    </SettingsTabFrame>
+      <SettingsSection title="外部邮箱池 API" icon={<IconDatabase size={14} />}>
+        <ToggleRow
+          label="启用外部邮箱池"
+          description="允许携带 Authorization: Bearer (外部 API Key) 的服务领取、释放和完成邮箱任务"
+          enabled={settings.pool_external_enabled === "true"}
+          onChange={(value) => setSetting("pool_external_enabled", value ? "true" : "false")}
+        />
+        <ul className="grid gap-1 rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground">
+          {POOL_ENDPOINTS.map((endpoint) => (
+            <li key={endpoint}>{endpoint}</li>
+          ))}
+        </ul>
+      </SettingsSection>
+    </>
   );
 };

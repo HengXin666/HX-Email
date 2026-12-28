@@ -1,14 +1,15 @@
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import { Progress } from "@hx/ui/ui/progress";
 import { Spin } from "@hx/ui/ui/spin";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { IconPlay, IconSquare } from "../../../components/icons";
 import type { PatrolSnapshot } from "../../../types";
 import { formatRelativeTime } from "../../../utils/time";
+import type { Toast } from "../types";
 
 interface GlobalRefreshCardProps {
-  toast: (message: string, tone?: "success" | "error" | "info") => void;
+  toast: Toast;
 }
 
 interface ProgressState {
@@ -107,81 +108,65 @@ export const GlobalRefreshCard: React.FC<GlobalRefreshCardProps> = ({ toast }) =
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
   return (
-    <Card className="block py-0 p-5">
-      <div className="flex items-center justify-between">
+    <div className="rounded-lg border bg-muted/30 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-sm text-gh-text">立即全局刷新凭证</div>
-          <div className="text-xs text-gh-text-secondary">
+          <div className="text-sm font-medium">立即全局刷新凭证</div>
+          <div className="text-xs text-muted-foreground">
             后台并发刷新全部活跃 OAuth 账号（可在账号页查看实时进度）
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {running ? (
-            <Button variant="destructive" size="sm" onClick={() => void handleStop()}>
-              <IconSquare size={13} /> 停止
-            </Button>
-          ) : (
-            <Button
-              disabled={starting}
-              variant="default"
-              size="sm"
-              onClick={() => void handleStart()}
-            >
-              {starting && <Spin size="sm" />}
-              <IconPlay size={13} /> 立即刷新
-            </Button>
-          )}
-        </div>
+        {running ? (
+          <Button variant="destructive" size="sm" onClick={() => void handleStop()}>
+            <IconSquare size={13} /> 停止
+          </Button>
+        ) : (
+          <Button disabled={starting} size="sm" onClick={() => void handleStart()}>
+            {starting ? <Spin size="sm" /> : <IconPlay size={13} />}
+            立即刷新
+          </Button>
+        )}
       </div>
 
-      {running && (
-        <div className="mt-3 space-y-2">
-          <div className="flex items-center gap-2 text-xs text-gh-text-secondary">
-            <Spin size={14} />
-            <span>
-              {progress.mode_label || "全部"}刷新中：{progress.current}/{progress.total}（成功{" "}
-              {progress.success}，失败 {progress.failed}）
-            </span>
-            {progress.email && (
-              <span className="max-w-56 truncate font-mono">{progress.email}</span>
-            )}
+      <div className="mt-3 text-xs" aria-live="polite">
+        {running && (
+          <div className="space-y-2">
+            <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+              <Spin size="sm" />
+              <span>
+                {progress.mode_label || "全部"}刷新中：{progress.current}/{progress.total}（成功{" "}
+                {progress.success}，失败 {progress.failed}）
+              </span>
+              {progress.email && (
+                <span className="max-w-56 truncate font-mono">{progress.email}</span>
+              )}
+            </div>
+            <Progress value={percent} aria-label="全局刷新进度" />
+            <div className="text-right text-[11px] text-muted-foreground">{percent}%</div>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-gh-canvas-inset">
-            <div
-              className="h-full rounded-full bg-gh-primary transition-all duration-500"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
-          <div className="text-right text-[11px] text-gh-text-muted">{percent}%</div>
-        </div>
-      )}
-
-      {!running && progress.status !== "idle" && (
-        <div className="mt-3 text-xs">
-          {progress.status === "done" && (
-            <span className="text-gh-success">
-              上次完成：成功 {progress.success}，失败 {progress.failed}（共 {progress.total}）
-              {progress.finished_at ? `，${formatRelativeTime(progress.finished_at)}` : ""}
-            </span>
-          )}
-          {progress.status === "error" && (
-            <span className="text-gh-danger">
-              上次失败：{progress.error || "未知错误"}
-              {progress.finished_at ? `，${formatRelativeTime(progress.finished_at)}` : ""}
-            </span>
-          )}
-          {progress.status === "stopped" && (
-            <span className="text-gh-warning">
-              已停止：完成 {progress.current}/{progress.total}（成功 {progress.success}，失败{" "}
-              {progress.failed}）
-            </span>
-          )}
-        </div>
-      )}
-
-      {!running && progress.status === "idle" && (
-        <div className="mt-3 text-xs text-gh-text-secondary">当前无进行中的刷新任务</div>
-      )}
-    </Card>
+        )}
+        {!running && progress.status === "done" && (
+          <span className="text-success">
+            上次完成：成功 {progress.success}，失败 {progress.failed}（共 {progress.total}）
+            {progress.finished_at ? `，${formatRelativeTime(progress.finished_at)}` : ""}
+          </span>
+        )}
+        {!running && progress.status === "error" && (
+          <span className="text-destructive">
+            上次失败：{progress.error || "未知错误"}
+            {progress.finished_at ? `，${formatRelativeTime(progress.finished_at)}` : ""}
+          </span>
+        )}
+        {!running && progress.status === "stopped" && (
+          <span className="text-warning">
+            已停止：完成 {progress.current}/{progress.total}（成功 {progress.success}，失败{" "}
+            {progress.failed}）
+          </span>
+        )}
+        {!running && progress.status === "idle" && (
+          <span className="text-muted-foreground">当前无进行中的刷新任务</span>
+        )}
+      </div>
+    </div>
   );
 };

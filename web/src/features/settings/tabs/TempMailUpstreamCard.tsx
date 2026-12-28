@@ -1,8 +1,11 @@
+import { Alert, AlertDescription } from "@hx/ui/ui/alert";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
+import { Empty, EmptyTitle } from "@hx/ui/ui/empty";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
 import { Spin } from "@hx/ui/ui/spin";
+import { Switch } from "@hx/ui/ui/switch";
 import type React from "react";
 import { useState } from "react";
 import { api } from "../../../api/client";
@@ -10,6 +13,7 @@ import {
   IconAlertTriangle,
   IconChevronDown,
   IconRefresh,
+  IconServer,
   IconTrash,
 } from "../../../components/icons";
 import {
@@ -19,7 +23,7 @@ import {
   withDomainRestored,
 } from "../impl/temp_mail_domains";
 import { type TempMailUpstream, upstreamLabel } from "../impl/temp_mail_upstreams";
-import { SectionHeader, SettingsToggle, TestResult } from "../SettingsControls";
+import { SettingsSection, TestResult } from "../SettingsControls";
 import type { TestOutcome, Toast } from "../types";
 
 type UpstreamPatch = Partial<Omit<TempMailUpstream, "id">>;
@@ -66,12 +70,6 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
     });
   };
 
-  const handleRemoveUpstream = (): void => {
-    const message = `删除上游「${label}」? 用它创建的临时邮箱将无法再收信。`;
-    if (typeof window !== "undefined" && !window.confirm(message)) return;
-    onRemove();
-  };
-
   const handleSync = async (): Promise<void> => {
     if (!upstream.base_url) {
       toast("请先填写 Worker URL", "error");
@@ -110,128 +108,138 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
     }
   };
 
+  const headerActions = (
+    <div className="flex items-center gap-1">
+      <Switch
+        aria-label={`启用上游 ${label}`}
+        checked={upstream.enabled}
+        onCheckedChange={(enabled) => onChange({ enabled })}
+        className="mr-1"
+      />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`上移上游 ${label}`}
+        disabled={index === 0}
+        onClick={() => onMove(-1)}
+      >
+        <IconChevronDown size={12} className="rotate-180" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`下移上游 ${label}`}
+        disabled={index === total - 1}
+        onClick={() => onMove(1)}
+      >
+        <IconChevronDown size={12} />
+      </Button>
+      <ConfirmDialog
+        trigger={
+          <Button variant="ghost" size="icon-sm" aria-label={`删除上游 ${label}`}>
+            <IconTrash size={12} />
+          </Button>
+        }
+        tone="destructive"
+        title={`删除上游「${label}」?`}
+        description="用它创建的临时邮箱将无法再收信。"
+        confirmLabel="删除"
+        onConfirm={onRemove}
+      />
+    </div>
+  );
+
   return (
-    <Card className="block py-0 p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <SectionHeader>{label}</SectionHeader>
-        </div>
-        <SettingsToggle enabled={upstream.enabled} onChange={(enabled) => onChange({ enabled })} />
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`上移上游 ${label}`}
-          disabled={index === 0}
-          onClick={() => onMove(-1)}
-        >
-          <IconChevronDown size={12} className="rotate-180" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`下移上游 ${label}`}
-          disabled={index === total - 1}
-          onClick={() => onMove(1)}
-        >
-          <IconChevronDown size={12} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`删除上游 ${label}`}
-          onClick={handleRemoveUpstream}
-        >
-          <IconTrash size={12} />
-        </Button>
-      </div>
-      <div className="max-w-lg space-y-3">
-        <Field label="名称 (可选)">
-          <Input
-            value={upstream.name}
-            onChange={(event) => onChange({ name: event.target.value })}
-            placeholder="例如: 主 Worker"
-          />
-        </Field>
-        <Field label="Worker URL">
-          <Input
-            type="url"
-            value={upstream.base_url}
-            onChange={(event) => onChange({ base_url: event.target.value })}
-            placeholder="https://worker.example.workers.dev"
-          />
-        </Field>
-        <Field label="Admin Key">
-          <Input
-            type="password"
-            value={upstream.admin_key}
-            onChange={(event) => onChange({ admin_key: event.target.value })}
-          />
-        </Field>
-        <Field label="PASSWORDS (Custom Auth，可选)">
-          <Input
-            type="password"
-            value={upstream.custom_auth}
-            onChange={(event) => onChange({ custom_auth: event.target.value })}
-          />
-        </Field>
-        {missingCredentials && (
-          <div className="flex items-start gap-2 rounded-md border border-gh-warning/40 bg-gh-warning/10 px-3 py-2 text-xs text-gh-warning">
-            <IconAlertTriangle size={14} className="mt-0.5 shrink-0" />
-            <span>
-              已启用的上游必须填写 Worker URL 和 Admin Key，否则无法保存；暂时不用可先关闭。
-            </span>
-          </div>
-        )}
-        <Button disabled={isSyncing} variant="outline" onClick={handleSync}>
-          {isSyncing && <Spin size="sm" />}
-          <IconRefresh size={13} /> 同步并测试
-        </Button>
-        <TestResult result={syncResult} />
+    <SettingsSection title={label} icon={<IconServer size={14} />} action={headerActions}>
+      <Field label="名称 (可选)">
+        <Input
+          value={upstream.name}
+          onChange={(event) => onChange({ name: event.target.value })}
+          placeholder="例如: 主 Worker"
+        />
+      </Field>
+      <Field label="Worker URL">
+        <Input
+          type="url"
+          value={upstream.base_url}
+          onChange={(event) => onChange({ base_url: event.target.value })}
+          placeholder="https://worker.example.workers.dev"
+        />
+      </Field>
+      <Field label="Admin Key">
+        <Input
+          type="password"
+          value={upstream.admin_key}
+          onChange={(event) => onChange({ admin_key: event.target.value })}
+        />
+      </Field>
+      <Field label="PASSWORDS (Custom Auth，可选)">
+        <Input
+          type="password"
+          value={upstream.custom_auth}
+          onChange={(event) => onChange({ custom_auth: event.target.value })}
+        />
+      </Field>
+      {missingCredentials && (
+        <Alert variant="warning">
+          <IconAlertTriangle size={14} />
+          <AlertDescription className="text-xs">
+            已启用的上游必须填写 Worker URL 和 Admin Key，否则无法保存；暂时不用可先关闭。
+          </AlertDescription>
+        </Alert>
+      )}
+      <Button disabled={isSyncing} variant="outline" onClick={() => void handleSync()}>
+        {isSyncing ? <Spin size="sm" /> : <IconRefresh size={13} />}
+        同步并测试
+      </Button>
+      <TestResult result={syncResult} />
 
-        {upstream.domains.length === 0 ? (
-          <div className="rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-6 text-center text-sm text-gh-text-secondary">
-            尚未从 Worker 同步域名
-          </div>
-        ) : available.length === 0 ? (
-          <div className="flex items-start gap-2 rounded-md border border-gh-warning/40 bg-gh-warning/10 px-3 py-2 text-xs text-gh-warning">
-            <IconAlertTriangle size={14} className="mt-0.5 shrink-0" />
-            <span>该上游的域名都已被删除，它不会再用于新建临时邮箱。</span>
-          </div>
-        ) : (
-          <div className="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-            {available.map((domain) => (
-              <div
-                key={domain}
-                className="flex min-w-0 items-center gap-1 rounded-sm border border-gh-border bg-gh-canvas-inset py-0.5 pl-2.5 pr-1"
+      {upstream.domains.length === 0 ? (
+        <Empty variant="outline" size="compact">
+          <EmptyTitle as="p">尚未从 Worker 同步域名</EmptyTitle>
+        </Empty>
+      ) : available.length === 0 ? (
+        <Alert variant="warning">
+          <IconAlertTriangle size={14} />
+          <AlertDescription className="text-xs">
+            该上游的域名都已被删除，它不会再用于新建临时邮箱。
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <ul className="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+          {available.map((domain) => (
+            <li
+              key={domain}
+              className="flex min-w-0 items-center gap-1 rounded-sm border bg-muted/40 py-0.5 pr-1 pl-2.5"
+            >
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">{domain}</span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`删除域名 ${domain}`}
+                title="删除域名（不再参与轮换）"
+                onClick={() => handleRemoveDomain(domain)}
+                className="shrink-0 text-muted-foreground hover:text-destructive"
               >
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-gh-text">
-                  {domain}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`删除域名 ${domain}`}
-                  title="删除域名（不再参与轮换）"
-                  onClick={() => handleRemoveDomain(domain)}
-                  className="shrink-0 rounded-sm p-1 text-gh-text-muted transition-colors hover:bg-gh-danger/10 hover:text-gh-danger"
-                >
-                  <IconTrash size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+                <IconTrash size={12} />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
 
-        {removedDomains.length > 0 && (
-          <div className="space-y-1.5 border-t border-gh-border pt-3">
-            <div className="text-xs font-medium text-gh-text-muted">
-              已删除的域名 ({removedDomains.length})
-            </div>
+      {removedDomains.length > 0 && (
+        <div className="space-y-1.5 border-t pt-3">
+          <div className="text-xs font-medium text-muted-foreground">
+            已删除的域名 ({removedDomains.length})
+          </div>
+          <ul className="space-y-1.5">
             {removedDomains.map((domain) => (
-              <div
+              <li
                 key={domain}
-                className="flex min-w-0 items-center gap-2 rounded-sm border border-dashed border-gh-border bg-gh-canvas-inset py-1 pl-2.5 pr-1"
+                className="flex min-w-0 items-center gap-2 rounded-sm border border-dashed bg-muted/40 py-1 pr-1 pl-2.5"
               >
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-gh-text-secondary line-through">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground line-through">
                   {domain}
                 </span>
                 <Button
@@ -242,11 +250,11 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
                 >
                   <IconRefresh size={12} /> 恢复
                 </Button>
-              </div>
+              </li>
             ))}
-          </div>
-        )}
-      </div>
-    </Card>
+          </ul>
+        </div>
+      )}
+    </SettingsSection>
   );
 };
