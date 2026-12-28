@@ -1,11 +1,11 @@
-import { Card } from "@hx/ui/ui/card";
 import type React from "react";
 import { useState } from "react";
+import { IconBell } from "../../../components/icons";
 import {
   isBrowserNotifyEnabled,
   setBrowserNotifyEnabled,
 } from "../../../hooks/useBrowserNotifications";
-import { SectionHeader, ToggleRow } from "../SettingsControls";
+import { SettingsSection, ToggleRow } from "../SettingsControls";
 import type { Toast } from "../types";
 
 export const BrowserNotificationCard: React.FC<{ toast: Toast }> = ({ toast }) => {
@@ -25,16 +25,13 @@ export const BrowserNotificationCard: React.FC<{ toast: Toast }> = ({ toast }) =
   };
 
   return (
-    <Card className="block py-0 p-5">
-      <SectionHeader>浏览器通知</SectionHeader>
-      <div className="max-w-lg">
-        <ToggleRow
-          label="新邮件系统通知"
-          description="应用打开时推送新邮件主题和验证码"
-          enabled={isEnabled}
-          onChange={(value) => void handleToggle(value)}
-        />
-      </div>
-    </Card>
+    <SettingsSection title="浏览器通知" icon={<IconBell size={14} />}>
+      <ToggleRow
+        label="新邮件系统通知"
+        description="应用打开时推送新邮件主题和验证码"
+        enabled={isEnabled}
+        onChange={(value) => void handleToggle(value)}
+      />
+    </SettingsSection>
   );
 };

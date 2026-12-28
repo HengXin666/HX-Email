@@ -1,5 +1,5 @@
+import { Alert, AlertDescription } from "@hx/ui/ui/alert";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
 import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
 import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
@@ -14,7 +14,7 @@ import {
   IconUpload,
 } from "../../../components/icons";
 import { useApp } from "../../../store/AppContext";
-import { SectionHeader } from "../SettingsControls";
+import { SettingsSection } from "../SettingsControls";
 import type { Toast } from "../types";
 
 interface InstanceBackupCardProps {
@@ -68,35 +68,24 @@ export const InstanceBackupCard: React.FC<InstanceBackupCardProps> = ({ toast })
 
   return (
     <>
-      <Card className="block py-0 p-5">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gh-accent/10 text-gh-accent">
-            <IconDatabase size={16} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <SectionHeader>实例备份</SectionHeader>
-            <p className="-mt-2 text-xs leading-5 text-gh-text-secondary">
-              包含用户、设置、邮箱凭据、消息记录和静态文件，可在另一套 HX-Email 部署中恢复。
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <SettingsSection
+        title="实例备份"
+        icon={<IconDatabase size={14} />}
+        description="包含用户、设置、邮箱凭据、消息记录和静态文件，可在另一套 HX-Email 部署中恢复。"
+        contentClassName="space-y-4"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
           <Button
             variant="outline"
             onClick={() => void handleExport()}
             disabled={isImporting || isExporting}
-            className="min-h-10"
           >
-            {isExporting && <Spin size="sm" />}
-            <IconDownload size={15} />
+            {isExporting ? <Spin size="sm" /> : <IconDownload size={15} />}
             导出完整实例
           </Button>
           <Button
-            variant="default"
             onClick={() => fileInputRef.current?.click()}
             disabled={isExporting || isImporting}
-            className="min-h-10"
           >
             <IconUpload size={15} />
             选择备份 ZIP
@@ -112,8 +101,8 @@ export const InstanceBackupCard: React.FC<InstanceBackupCardProps> = ({ toast })
         </div>
 
         {selectedFile && (
-          <div className="mt-3 flex min-w-0 items-center gap-2 rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-2 text-xs text-gh-text-secondary">
-            <IconArchive size={14} className="shrink-0 text-gh-accent" />
+          <div className="flex min-w-0 items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <IconArchive size={14} className="shrink-0 text-brand" />
             <span className="truncate">{selectedFile.name}</span>
             <Button
               variant="ghost"
@@ -127,11 +116,13 @@ export const InstanceBackupCard: React.FC<InstanceBackupCardProps> = ({ toast })
           </div>
         )}
 
-        <div className="mt-4 flex gap-2 border-t border-gh-border pt-3 text-xs leading-5 text-gh-text-secondary">
-          <IconAlertTriangle size={14} className="mt-0.5 shrink-0 text-gh-warning" />
-          <span>导入会替换当前实例并使现有登录失效。备份包含敏感凭据，请妥善保管 ZIP 文件。</span>
-        </div>
-      </Card>
+        <Alert variant="warning">
+          <IconAlertTriangle size={14} />
+          <AlertDescription className="text-xs">
+            导入会替换当前实例并使现有登录失效。备份包含敏感凭据，请妥善保管 ZIP 文件。
+          </AlertDescription>
+        </Alert>
+      </SettingsSection>
 
       <ConfirmDialog
         open={selectedFile !== null}

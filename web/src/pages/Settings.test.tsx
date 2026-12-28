@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 import { Settings } from "./Settings";
 
@@ -27,12 +27,16 @@ vi.mock("../store/AppContext", () => ({
   useApp: () => ({ user: mocks.user, accounts: [], updateCredentials: vi.fn(), logout: vi.fn() }),
 }));
 
-const renderAt = (path: string) =>
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <Settings />
-    </MemoryRouter>,
-  );
+const LocationProbe: React.FC = () => <div data-testid="location">{useLocation().search}</div>;
+
+const tree = (path: string) => (
+  <MemoryRouter initialEntries={[path]}>
+    <Settings />
+    <LocationProbe />
+  </MemoryRouter>
+);
+
+const renderAt = (path: string) => render(tree(path));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -43,14 +47,33 @@ beforeEach(() => {
 });
 
 test("user list is fetched once even when the page re-renders", async () => {
-  const view = renderAt("/settings");
-  fireEvent.click(await screen.findByText("用户管理"));
+  const view = renderAt("/settings?tab=users");
   expect(await screen.findByText("admin")).toBeInTheDocument();
 
-  view.rerender(
-    <MemoryRouter initialEntries={["/settings"]}>
-      <Settings />
-    </MemoryRouter>,
-  );
+  view.rerender(tree("/settings?tab=users"));
   await waitFor(() => expect(mocks.listAdminUsers).toHaveBeenCalledTimes(1));
+});
+
+test("the active tab lives in ?tab= and survives a reload", async () => {
+  renderAt("/settings?tab=sync");
+  expect(await screen.findByRole("tab", { name: /主从同步/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByLabelText("主实例地址")).toBeInTheDocument();
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: /API 安全/ }), { button: 0 });
+  expect(screen.getByTestId("location")).toHaveTextContent("?tab=apisecurity");
+  expect(await screen.findByText("外部 API Key")).toBeInTheDocument();
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: /基础/ }), { button: 0 });
+  expect(screen.getByTestId("location")).toBeEmptyDOMElement();
+});
+
+test("unknown or admin-only tabs fall back to basic for non-admins", async () => {
+  mocks.user = { is_admin: false, username: "bob" };
+  renderAt("/settings?tab=users");
+  expect(await screen.findByRole("tab", { name: /基础/ })).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByRole("tab", { name: /用户管理/ })).toBeNull();
+  expect(mocks.listAdminUsers).not.toHaveBeenCalled();
 });

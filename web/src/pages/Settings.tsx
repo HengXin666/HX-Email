@@ -1,14 +1,14 @@
 import { Button } from "@hx/ui/ui/button";
 import { Spin } from "@hx/ui/ui/spin";
-import { AnimatePresence, motion } from "framer-motion";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@hx/ui/ui/tabs";
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../api/client";
 import {
   IconCheck,
   IconDatabase,
   IconMail,
-  IconRefresh,
   IconSettings,
   IconShield,
   IconUser,
@@ -24,23 +24,29 @@ import { UserManagementSettingsTab } from "../features/settings/tabs/UserManagem
 import type { SettingsTabProps, Toast } from "../features/settings/types";
 import { useApp } from "../store/AppContext";
 
-type SettingsTab = "basic" | "tempmail" | "apisecurity" | "automation" | "sync" | "users";
+const BASIC_TAB = { key: "basic", label: "基础", icon: IconSettings, component: BasicSettingsTab };
 
 const ADMIN_TABS = [
-  { key: "tempmail", label: "临时邮箱", icon: IconMail },
-  { key: "apisecurity", label: "API 安全", icon: IconShield },
-  { key: "automation", label: "自动化", icon: IconZap },
-  { key: "sync", label: "主从同步", icon: IconDatabase },
-  { key: "users", label: "用户管理", icon: IconUser },
+  { key: "tempmail", label: "临时邮箱", icon: IconMail, component: TempMailSettingsTab },
+  { key: "apisecurity", label: "API 安全", icon: IconShield, component: ApiSecuritySettingsTab },
+  { key: "automation", label: "自动化", icon: IconZap, component: AutomationSettingsTab },
+  { key: "sync", label: "主从同步", icon: IconDatabase, component: SyncSettingsTab },
+  { key: "users", label: "用户管理", icon: IconUser, component: UserManagementSettingsTab },
 ] as const;
 
 export const Settings: React.FC = () => {
   const { user, accounts } = useApp();
-
-  const [activeTab, setActiveTab] = useState<SettingsTab>("basic");
+  const [searchParams, setSearchParams] = useSearchParams();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(Boolean(user?.is_admin));
   const [isSaving, setIsSaving] = useState(false);
+
+  const tabs = user?.is_admin ? [BASIC_TAB, ...ADMIN_TABS] : [BASIC_TAB];
+  // 当前 tab 放在 ?tab=, 无效或无权限时回到基础
+  const requestedTab: string = searchParams.get("tab") ?? BASIC_TAB.key;
+  const activeTab: string = tabs.some((tab) => tab.key === requestedTab)
+    ? requestedTab
+    : BASIC_TAB.key;
 
   useEffect(() => {
     if (!user?.is_admin) {
@@ -60,6 +66,21 @@ export const Settings: React.FC = () => {
     setSettings((current) => ({ ...current, [key]: value }));
   }, []);
 
+  // 稳定引用: 子 tab 把 toast 放进 effect 依赖, 每次渲染换新会重复拉取
+  const notify: Toast = useCallback((message, type = "info") => toast[type](message), []);
+
+  const handleTabChange = (tab: string): void => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (tab === BASIC_TAB.key) next.delete("tab");
+        else next.set("tab", tab);
+        return next;
+      },
+      { preventScrollReset: true },
+    );
+  };
+
   const handleSave = async (): Promise<void> => {
     setIsSaving(true);
     try {
@@ -73,12 +94,6 @@ export const Settings: React.FC = () => {
     }
   };
 
-  const tabs = [
-    { key: "basic", label: "基础", icon: IconSettings },
-    ...(user?.is_admin ? ADMIN_TABS : []),
-  ] as const;
-  // 稳定引用: 子 tab 把 toast 放进 effect 依赖, 每次渲染换新会重复拉取
-  const notify: Toast = useCallback((message, type = "info") => toast[type](message), []);
   const tabProps: SettingsTabProps = { settings, setSetting, toast: notify, user, accounts };
 
   return (
@@ -88,59 +103,43 @@ export const Settings: React.FC = () => {
         subtitle="配置邮箱服务、通知与自动化"
         actions={
           user?.is_admin ? (
-            <Button variant="default" onClick={handleSave} disabled={isLoading || isSaving}>
-              {isSaving && <Spin size="sm" />}
-              <IconCheck size={14} /> 保存设置
+            <Button onClick={handleSave} disabled={isLoading || isSaving}>
+              {isSaving ? <Spin size="sm" /> : <IconCheck size={14} />}
+              保存设置
             </Button>
           ) : undefined
         }
       />
 
       <div className="flex-1 overflow-auto">
-        <div className="mx-auto max-w-3xl p-4 sm:p-6">
-          <div className="mb-5 flex items-center gap-1 overflow-x-auto border-b border-gh-border">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActiveTab(tab.key)}
-                className={`relative flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition-colors ${
-                  activeTab === tab.key ? "text-gh-accent" : "text-gh-text-muted hover:text-gh-text"
-                }`}
-              >
-                <tab.icon size={13} />
-                {tab.label}
-                {activeTab === tab.key && (
-                  <motion.div
-                    layoutId="settings-tab-underline"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-gh-accent"
-                  />
-                )}
-              </button>
-            ))}
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+          className="mx-auto max-w-3xl gap-5 p-4 sm:p-6"
+        >
+          <div className="-mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0">
+            <TabsList variant="line" aria-label="设置分类">
+              {tabs.map((tab) => (
+                <TabsTrigger key={tab.key} value={tab.key} className="px-3">
+                  <tab.icon size={13} />
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
           </div>
 
           {isLoading ? (
-            <div className="flex items-center justify-center py-20 text-sm text-gh-text-secondary">
-              <IconRefresh size={16} className="mr-2 animate-spin" /> 加载中...
+            <div className="flex justify-center py-20">
+              <Spin label="加载中..." />
             </div>
           ) : (
-            <AnimatePresence mode="wait">
-              {activeTab === "basic" && <BasicSettingsTab {...tabProps} />}
-              {activeTab === "tempmail" && user?.is_admin && <TempMailSettingsTab {...tabProps} />}
-              {activeTab === "apisecurity" && user?.is_admin && (
-                <ApiSecuritySettingsTab {...tabProps} />
-              )}
-              {activeTab === "automation" && user?.is_admin && (
-                <AutomationSettingsTab {...tabProps} />
-              )}
-              {activeTab === "sync" && user?.is_admin && <SyncSettingsTab {...tabProps} />}
-              {activeTab === "users" && user?.is_admin && (
-                <UserManagementSettingsTab {...tabProps} />
-              )}
-            </AnimatePresence>
+            tabs.map(({ key, component: TabComponent }) => (
+              <TabsContent key={key} value={key} className="flex flex-col gap-5">
+                <TabComponent {...tabProps} />
+              </TabsContent>
+            ))
           )}
-        </div>
+        </Tabs>
       </div>
     </div>
   );
