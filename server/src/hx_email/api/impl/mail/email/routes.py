@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Query
@@ -17,6 +19,19 @@ from hx_email.server.mail.impl.email_service import (
     get_email_detail,
 )
 from hx_email.server.mail.verification import MailboxProvider
+
+MAIL_SERVER_STATUS: int = 502
+
+
+# 上游 IMAP/Graph 失败 -> 502 + 原因, 不冒成 500
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-mail-server-errors-502.md
+@contextmanager
+def mail_server_errors() -> Iterator[None]:
+    try:
+        yield
+    except (RuntimeError, OSError) as exc:
+        detail: str = f"邮件服务器请求失败: {exc}"
+        raise HTTPException(status_code=MAIL_SERVER_STATUS, detail=detail) from exc
 
 
 def register_email_ops_routes(
@@ -57,15 +72,16 @@ def register_email_ops_routes(
         except re.error as exc:
             raise HTTPException(status_code=400, detail=f"Invalid regex: {exc}") from exc
         _ = compiled
-        return extract_verification_code(
-            settings,
-            mailbox_provider,
-            email_addr,
-            user.id,
-            code_length=code_length,
-            code_regex=code_regex,
-            code_source=code_source,
-        )
+        with mail_server_errors():
+            return extract_verification_code(
+                settings,
+                mailbox_provider,
+                email_addr,
+                user.id,
+                code_length=code_length,
+                code_regex=code_regex,
+                code_source=code_source,
+            )
 
     # Canonical plural path; singular /email/... kept as a deprecated alias
     @router.get("/email/{email_addr}/{message_id}", deprecated=True)
@@ -78,18 +94,19 @@ def register_email_ops_routes(
         authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, object]:
         user = require_user(settings, authorization)
-        try:
-            return get_email_detail(
-                settings,
-                mailbox_provider,
-                email_addr,
-                user.id,
-                message_id,
-                folder=folder,
-                method=method,
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        with mail_server_errors():
+            try:
+                return get_email_detail(
+                    settings,
+                    mailbox_provider,
+                    email_addr,
+                    user.id,
+                    message_id,
+                    folder=folder,
+                    method=method,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     # Catch-all list endpoint, registered last
     @router.get("/emails/{email_addr}")
@@ -102,13 +119,14 @@ def register_email_ops_routes(
         authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, object]:
         user = require_user(settings, authorization)
-        return fetch_emails(
-            settings,
-            mailbox_provider,
-            email_addr,
-            user.id,
-            folder=folder,
-            skip=skip,
-            top=top,
-            method=method,
-        )
+        with mail_server_errors():
+            return fetch_emails(
+                settings,
+                mailbox_provider,
+                email_addr,
+                user.id,
+                folder=folder,
+                skip=skip,
+                top=top,
+                method=method,
+            )
