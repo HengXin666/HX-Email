@@ -1,0 +1,48 @@
+# Redraws the README progress card from git history and publishes it to the orphan branch readme-stats
+name: readme-stats
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-stats
+  cancel-in-progress: false
+
+jobs:
+  stats:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Render stats.svg
+        run: python3 .github/readme-stats/stats_card.py --config docs/assets/showcase.json --out "$RUNNER_TEMP/stats.svg" --json
+
+      - name: Publish to readme-stats
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin readme-stats >/dev/null; then
+            git fetch --depth 1 origin readme-stats
+            git worktree add "$RUNNER_TEMP/pub" FETCH_HEAD
+          else
+            git worktree add --detach "$RUNNER_TEMP/pub"
+            git -C "$RUNNER_TEMP/pub" checkout --orphan readme-stats
+            git -C "$RUNNER_TEMP/pub" rm -rqf .
+          fi
+          cp "$RUNNER_TEMP/stats.svg" "$RUNNER_TEMP/pub/stats.svg"
+          cd "$RUNNER_TEMP/pub"
+          git add stats.svg
+          if git diff --cached --quiet; then echo "unchanged"; exit 0; fi
+          git commit -qm "chore: redraw stats.svg"
+          git push origin HEAD:readme-stats
