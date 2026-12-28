@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import { DEFAULT_SCOPES, KeyScopeEditor, ScopePicker } from "./RouterKeyScopes";
 import { SubscriptionIntegration } from "./SubscriptionIntegration";
+import "../messaging/jsdom_shims";
 
 function Harness({ initial }: { initial: string[] }) {
   const [value, setValue] = useState(initial);

@@ -1,10 +1,11 @@
-import { Badge } from "@hx/ui/ui/badge";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@hx/ui/ui/card";
 import { Checkbox } from "@hx/ui/ui/checkbox";
+import { Chip, ChipGroup } from "@hx/ui/ui/chip-group";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconPlus } from "../../components/icons";
@@ -15,16 +16,13 @@ import type {
   RouterSource,
   RouterSubscription,
 } from "../../types/messaging";
-import { tint } from "../../utils/tint";
+import { errorText } from "../messaging/error_text";
 import { sourceChoices } from "./subscription_snippets";
 
 interface Props {
   sources: RouterSource[];
   onCreated: (created: RouterSubscription) => void;
 }
-
-const message = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback;
 
 /** New subscription: source, filter, and how it is delivered (pull or webhook). */
 export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) => {
@@ -66,110 +64,115 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
       toast.success(`已创建订阅 #${created.id}`);
       onCreated(created);
     } catch (error) {
-      toast.error(message(error, "创建失败"));
+      toast.error(errorText(error, "创建失败"));
     }
   };
 
   return (
-    <Card className="block py-0 p-4 space-y-3">
-      <h3 className="text-sm font-semibold text-gh-text">新建订阅</h3>
-      {sources.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {sources.flatMap((src) =>
-            sourceChoices(src.platform, src.instance_id).map((choice) => (
-              <Badge
-                variant="outline"
-                key={choice}
-                style={tint(form.source === choice ? "#58a6ff" : "#8b949e")}
-                onClick={() => setForm({ ...form, source: choice })}
-              >
-                {src.name || src.platform} · {choice}
-              </Badge>
-            )),
+    <Card className="gap-3 py-4">
+      <CardHeader className="px-4">
+        <CardTitle className="text-sm">新建订阅</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 px-4">
+        {sources.length > 0 && (
+          <ChipGroup
+            aria-label="常用来源"
+            size="sm"
+            variant="outline"
+            value={form.source || null}
+            onValueChange={(value) => value && setForm({ ...form, source: value })}
+          >
+            {sources.flatMap((src) =>
+              sourceChoices(src.platform, src.instance_id).map((choice) => (
+                <Chip key={choice} value={choice}>
+                  {src.name || src.platform} · {choice}
+                </Chip>
+              )),
+            )}
+          </ChipGroup>
+        )}
+        <div className="grid md:grid-cols-3 gap-3">
+          <Field label="来源 (会话或前缀)">
+            <Input
+              placeholder="qq:1/group 或 github:2/repo/owner/name"
+              value={form.source}
+              onChange={(event) => setForm({ ...form, source: event.target.value })}
+            />
+          </Field>
+          <Field label="名称">
+            <Input
+              placeholder="例如 客服机器人"
+              value={form.name}
+              onChange={(event) => setForm({ ...form, name: event.target.value })}
+            />
+          </Field>
+          <Field label="文本包含">
+            <Input
+              placeholder="留空表示不过滤"
+              value={form.contains}
+              onChange={(event) => setForm({ ...form, contains: event.target.value })}
+            />
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-end gap-4">
+          <OptionSelect
+            label="投递方式"
+            value={form.delivery}
+            onChange={(value) => setForm({ ...form, delivery: value as RouterDelivery })}
+            options={[
+              { value: "pull", label: "拉取 (长轮询 / SSE / WS)" },
+              { value: "webhook", label: "Webhook 推送" },
+            ]}
+            className="w-56"
+          />
+          {form.delivery === "webhook" && (
+            <div className="flex-1 min-w-64">
+              <Field label="Webhook 地址">
+                <Input
+                  placeholder="https://your-agent.example/hx-hook"
+                  value={form.webhookUrl}
+                  onChange={(event) => setForm({ ...form, webhookUrl: event.target.value })}
+                />
+              </Field>
+            </div>
           )}
         </div>
-      )}
-      <div className="grid md:grid-cols-3 gap-3">
-        <Field label="来源 (会话或前缀)">
-          <Input
-            placeholder="qq:1/group 或 github:2/repo/owner/name"
-            value={form.source}
-            onChange={(event) => setForm({ ...form, source: event.target.value })}
+        <div className="flex flex-wrap items-end gap-4">
+          <OptionSelect
+            label="方向"
+            value={form.direction}
+            onChange={(value) => setForm({ ...form, direction: value as RouterDirection })}
+            options={[
+              { value: "inbound", label: "入站" },
+              { value: "outbound", label: "出站" },
+              { value: "both", label: "双向" },
+            ]}
+            className="w-32"
           />
-        </Field>
-        <Field label="名称">
-          <Input
-            placeholder="例如 客服机器人"
-            value={form.name}
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
-          />
-        </Field>
-        <Field label="文本包含">
-          <Input
-            placeholder="留空表示不过滤"
-            value={form.contains}
-            onChange={(event) => setForm({ ...form, contains: event.target.value })}
-          />
-        </Field>
-      </div>
-      <div className="flex flex-wrap items-end gap-4">
-        <OptionSelect
-          label="投递方式"
-          value={form.delivery}
-          onChange={(value) => setForm({ ...form, delivery: value as RouterDelivery })}
-          options={[
-            { value: "pull", label: "拉取 (长轮询 / SSE / WS)" },
-            { value: "webhook", label: "Webhook 推送" },
-          ]}
-          className="w-56"
-        />
-        {form.delivery === "webhook" && (
-          <div className="flex-1 min-w-64">
-            <Field label="Webhook 地址">
-              <Input
-                placeholder="https://your-agent.example/hx-hook"
-                value={form.webhookUrl}
-                onChange={(event) => setForm({ ...form, webhookUrl: event.target.value })}
-              />
-            </Field>
-          </div>
-        )}
-      </div>
-      <div className="flex flex-wrap items-end gap-4">
-        <OptionSelect
-          label="方向"
-          value={form.direction}
-          onChange={(value) => setForm({ ...form, direction: value as RouterDirection })}
-          options={[
-            { value: "inbound", label: "入站" },
-            { value: "outbound", label: "出站" },
-            { value: "both", label: "双向" },
-          ]}
-          className="w-32"
-        />
-        <Field orientation="horizontal" label="排除自己发的">
-          <Checkbox
-            checked={form.excludeSelf}
-            onCheckedChange={(state) => setForm({ ...form, excludeSelf: state === true })}
-          />
-        </Field>
-        <Field orientation="horizontal" label="只要 @我">
-          <Checkbox
-            checked={form.mentionSelf}
-            onCheckedChange={(state) => setForm({ ...form, mentionSelf: state === true })}
-          />
-        </Field>
-        <Field orientation="horizontal" label="从最早的消息开始">
-          <Checkbox
-            checked={form.earliest}
-            onCheckedChange={(state) => setForm({ ...form, earliest: state === true })}
-          />
-        </Field>
-        <Button variant="default" onClick={create}>
-          {<IconPlus size={14} />}
-          创建订阅
-        </Button>
-      </div>
+          <Field orientation="horizontal" label="排除自己发的">
+            <Checkbox
+              checked={form.excludeSelf}
+              onCheckedChange={(state) => setForm({ ...form, excludeSelf: state === true })}
+            />
+          </Field>
+          <Field orientation="horizontal" label="只要 @我">
+            <Checkbox
+              checked={form.mentionSelf}
+              onCheckedChange={(state) => setForm({ ...form, mentionSelf: state === true })}
+            />
+          </Field>
+          <Field orientation="horizontal" label="从最早的消息开始">
+            <Checkbox
+              checked={form.earliest}
+              onCheckedChange={(state) => setForm({ ...form, earliest: state === true })}
+            />
+          </Field>
+          <Button onClick={create}>
+            <IconPlus size={14} />
+            创建订阅
+          </Button>
+        </div>
+      </CardContent>
     </Card>
   );
 };

@@ -1,8 +1,8 @@
 import { ThemeProvider } from "@hx/ui/theme";
 import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import type { GithubVerifyResult, MessagingInstance } from "../../types/messaging";
 import { describeGithubError, GithubAppConnect } from "./GithubAppConnect";
@@ -30,20 +30,23 @@ const verifiedResult: GithubVerifyResult = {
   },
 };
 
-function renderCard(): void {
+function LocationProbe() {
+  return <output data-testid="search">{useLocation().search}</output>;
+}
+
+function renderCard(entry = "/messaging"): void {
   render(
-    <ThemeProvider>
-      <GithubAppConnect />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter initialEntries={[entry]}>
+      <ThemeProvider>
+        <GithubAppConnect />
+        <LocationProbe />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
 }
 
 describe("GithubAppConnect", () => {
-  beforeEach(() => {
-    window.history.replaceState(null, "", "/messaging");
-  });
-
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -60,11 +63,10 @@ describe("GithubAppConnect", () => {
   });
 
   it("shows the error toast from the callback and clears the query", async () => {
-    window.history.replaceState(null, "", "/messaging?error=save_failed");
     vi.spyOn(api, "listInstances").mockResolvedValue([]);
-    renderCard();
+    renderCard("/messaging?error=save_failed&instance=3");
     expect(await screen.findByText(/保存到本服务失败/)).toBeInTheDocument();
-    expect(window.location.search).toBe("");
+    expect(screen.getByTestId("search").textContent).toBe("?instance=3");
   });
 
   it("verifies on load and attaches an installation", async () => {
