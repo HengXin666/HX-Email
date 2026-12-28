@@ -1,7 +1,7 @@
 import { Button } from "@hx/ui/ui/button";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import slidingBack from "../assets/sliding-back.jpg";
@@ -16,14 +16,12 @@ export const Login: React.FC = () => {
   const prefs = useMemo(() => getStoredPrefs(), []);
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState(prefs.username);
-  const [password, setPassword] = useState(prefs.password);
+  const [password, setPassword] = useState("");
   const [registerUsername, setRegisterUsername] = useState("");
   const [registerPassword, setRegisterPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [rememberPassword, setRememberPassword] = useState(prefs.rememberPassword);
-  const [autoLogin, setAutoLogin] = useState(prefs.autoLogin);
+  const [rememberUsername, setRememberUsername] = useState(prefs.rememberUsername);
   const [loading, setLoading] = useState(false);
-  const autoLoginTried = useRef(false);
   const { login, register } = useApp();
 
   const navigate = useNavigate();
@@ -34,13 +32,13 @@ export const Login: React.FC = () => {
     registerPassword !== "" &&
     registerPassword === confirmPassword;
 
-  const handleLogin = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!canLogin || loading) return;
     setLoading(true);
     try {
       await login(username, password);
-      persistLoginPrefs(username, password, rememberPassword, autoLogin);
+      persistLoginPrefs(username, rememberUsername);
       toast.success("登录成功，欢迎回来");
       navigate("/overview");
     } catch (err: any) {
@@ -55,7 +53,7 @@ export const Login: React.FC = () => {
     setLoading(true);
     try {
       await register(registerUsername, registerPassword);
-      persistLoginPrefs(registerUsername, registerPassword, rememberPassword, autoLogin);
+      persistLoginPrefs(registerUsername, rememberUsername);
       toast.success("注册成功，已登录");
       navigate("/overview");
     } catch (err: any) {
@@ -63,12 +61,6 @@ export const Login: React.FC = () => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (!prefs.autoLogin || autoLoginTried.current) return;
-    autoLoginTried.current = true;
-    void handleLogin();
-  }, []);
 
   useEffect(() => {
     try {
@@ -111,24 +103,11 @@ export const Login: React.FC = () => {
                 autoComplete="current-password"
               />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <CheckOption
-                label="记住密码"
-                checked={rememberPassword}
-                onCheckedChange={(checked) => {
-                  setRememberPassword(checked);
-                  if (!checked) setAutoLogin(false);
-                }}
-              />
-              <CheckOption
-                label="自动登录"
-                checked={autoLogin}
-                onCheckedChange={(checked) => {
-                  setAutoLogin(checked);
-                  if (checked) setRememberPassword(true);
-                }}
-              />
-            </div>
+            <CheckOption
+              label="记住用户名"
+              checked={rememberUsername}
+              onCheckedChange={setRememberUsername}
+            />
             <Button type="submit" className="w-full" disabled={!canLogin || loading}>
               {loading ? "处理中..." : "登录"}
             </Button>
