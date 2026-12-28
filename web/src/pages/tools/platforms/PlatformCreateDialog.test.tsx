@@ -3,12 +3,12 @@ import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { PlatformCreateModal } from "./PlatformCreateModal";
+import { PlatformCreateDialog } from "./PlatformCreateDialog";
 
 function renderModal(onCreate: (names: string[]) => Promise<void>): void {
   render(
     <ThemeProvider>
-      <PlatformCreateModal
+      <PlatformCreateDialog
         open
         existingPlatforms={[]}
         onClose={() => undefined}
@@ -19,13 +19,13 @@ function renderModal(onCreate: (names: string[]) => Promise<void>): void {
   );
 }
 
-describe("PlatformCreateModal", () => {
+describe("PlatformCreateDialog", () => {
   it("multi-selects presets and creates all selected platforms", async () => {
     const onCreate = vi.fn(async () => undefined);
     renderModal(onCreate);
 
-    fireEvent.click(screen.getByRole("button", { name: /OpenAI/ }));
-    fireEvent.click(screen.getByRole("button", { name: /GitHub/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "OpenAI" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "GitHub" }));
 
     expect(screen.getByText("已选 2 个")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "创建 (2)" }));
@@ -39,7 +39,7 @@ describe("PlatformCreateModal", () => {
     const onCreate = vi.fn(async () => undefined);
     render(
       <ThemeProvider>
-        <PlatformCreateModal
+        <PlatformCreateDialog
           open
           existingPlatforms={[{ id: 1, name: "GitHub" }]}
           onClose={() => undefined}
@@ -49,8 +49,7 @@ describe("PlatformCreateModal", () => {
       </ThemeProvider>,
     );
 
-    const githubButton = screen.getByRole("button", { name: /GitHub/ });
-    expect(githubButton).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "GitHub" })).toBeDisabled();
     expect(screen.getByText("已添加")).toBeInTheDocument();
   });
 });

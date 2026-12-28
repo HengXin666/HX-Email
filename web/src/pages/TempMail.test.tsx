@@ -5,6 +5,13 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, test, vi } from "vitest";
 import { TempMail } from "./TempMail";
 
+// jsdom 没有 ResizeObserver, ItemGroup 的滑动高亮要用
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
+
 const tempMessages = vi.fn();
 const tempCodes = vi.fn();
 const tempLinks = vi.fn();
@@ -158,4 +165,21 @@ test("does not let an older refresh response replace a newer verification code",
   expect(screen.getAllByText("999999").length).toBeGreaterThan(0);
   expect(screen.queryByText("123456")).not.toBeInTheDocument();
   vi.useRealTimers();
+});
+
+test("the selected mailbox comes from ?id= and archiving asks first", async () => {
+  tempMessages.mockReset().mockResolvedValue([]);
+  tempCodes.mockReset().mockResolvedValue([]);
+  tempLinks.mockReset().mockResolvedValue([]);
+  render(
+    <MemoryRouter initialEntries={["/temp-mail?id=7"]}>
+      <ThemeProvider>
+        <TempMail />
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText("等待新邮件...")).toBeInTheDocument();
+  expect(tempMessages).toHaveBeenCalledWith(7);
+  fireEvent.click(screen.getByRole("button", { name: "归档 Microsoft test" }));
+  expect(await screen.findByText("确定归档该临时邮箱？")).toBeInTheDocument();
 });

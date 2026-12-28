@@ -3,8 +3,8 @@ import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { PlatformRule, PlatformScanItem } from "../../types";
-import { PlatformRecognitionModal } from "./PlatformRecognitionModal";
+import type { PlatformRule, PlatformScanItem } from "../../../types";
+import { PlatformRecognitionDialog } from "./PlatformRecognitionDialog";
 
 vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
@@ -22,6 +22,13 @@ vi.mock("framer-motion", () => ({
   },
 }));
 
+// jsdom 没有 ResizeObserver, ItemGroup 的滑动高亮要用
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
+
 const listRules = vi.fn();
 const createRule = vi.fn();
 const deleteRule = vi.fn();
@@ -29,7 +36,7 @@ const scanPlatforms = vi.fn();
 const acceptScan = vi.fn();
 const onAccepted = vi.fn();
 
-vi.mock("../../api/client", () => ({
+vi.mock("../../../api/client", () => ({
   api: {
     listRules: (...args: unknown[]) => listRules(...args),
     createRule: (...args: unknown[]) => createRule(...args),
@@ -64,7 +71,7 @@ const scanItem: PlatformScanItem = {
 function renderModal(): void {
   render(
     <ThemeProvider>
-      <PlatformRecognitionModal open onClose={() => undefined} onAccepted={onAccepted} />
+      <PlatformRecognitionDialog open onClose={() => undefined} onAccepted={onAccepted} />
       <Toaster />
     </ThemeProvider>,
   );
@@ -113,7 +120,7 @@ test("rules tab lists existing rules and can create a new one", async () => {
 test("scan tab runs recognition and accepts a candidate into platforms", async () => {
   renderModal();
 
-  fireEvent.click(screen.getByRole("button", { name: "一键识别" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "一键识别" }));
   fireEvent.click(await screen.findByRole("button", { name: /识别历史邮件/ }));
 
   await screen.findByText("github.com");
@@ -131,7 +138,7 @@ test("scan with no results shows a hint instead of a list", async () => {
   scanPlatforms.mockResolvedValue([]);
   renderModal();
 
-  fireEvent.click(screen.getByRole("button", { name: "一键识别" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "一键识别" }));
   fireEvent.click(await screen.findByRole("button", { name: /识别历史邮件/ }));
 
   await screen.findByText(/未识别到平台/);
