@@ -77,7 +77,8 @@ export const Settings: React.FC = () => {
     { key: "basic", label: "基础", icon: IconSettings },
     ...(user?.is_admin ? ADMIN_TABS : []),
   ] as const;
-  const notify: Toast = (message, type = "info") => toast[type](message);
+  // 稳定引用: 子 tab 把 toast 放进 effect 依赖, 每次渲染换新会重复拉取
+  const notify: Toast = useCallback((message, type = "info") => toast[type](message), []);
   const tabProps: SettingsTabProps = { settings, setSetting, toast: notify, user, accounts };
 
   return (
