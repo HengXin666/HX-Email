@@ -19,6 +19,16 @@ vi.mock("framer-motion", () => ({
   },
 }));
 
+// jsdom 没有 ResizeObserver; @hx/ui Checkbox 要用
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  },
+);
+
 afterEach(() => {
   window.localStorage.clear();
   vi.restoreAllMocks();

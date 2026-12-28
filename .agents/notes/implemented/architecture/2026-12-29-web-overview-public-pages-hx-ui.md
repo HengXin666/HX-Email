@@ -26,6 +26,10 @@ Decision-ID: web-overview-public-pages-hx-ui
 - 首页与法务页: hero 底纹用 `Backdrop` (glow + grid, 跟随主题), 卡片用 `Card`, 入口用 `Button asChild` 包
   路由链接, 语言切换是两个 `aria-pressed` 按钮 (不用单选 ToggleGroup, 读屏与测试都按按钮找)
 
+- 登录页: 背景插画保留, 表单卡是 `bg-card/80` 毛玻璃, 字段用 `Field` + `Input` (可见标签; 注册表单标签
+  "注册用户名 / 注册密码" 与登录表单区分, 测试和读屏按标签找), 勾选用 `Checkbox`. 未激活的表单卡加
+  `inert`. 右侧插画是不透明白底图, 文字放在 `bg-card/85` 底板上, 两种主题都可读. 滑动 250ms, 减弱动效时 0
+
 ## Alternatives considered
 
 - **什么都不做 / 复用现有**: `gh-*` 已映射到令牌, 页面能用. 否决: 过渡桥要删, 写死的 hex 在亮色下失真
