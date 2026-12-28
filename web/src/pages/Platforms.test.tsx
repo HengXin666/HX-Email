@@ -2,6 +2,7 @@ import { ThemeProvider } from "@hx/ui/theme";
 import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Platform, PlatformBinding, UsableEmail } from "../types";
 import { getPlatformBrand } from "./impl/platform_catalog";
@@ -24,6 +25,13 @@ vi.mock("framer-motion", () => ({
     ),
   },
 }));
+
+// jsdom 没有 ResizeObserver, ItemGroup 的滑动高亮要用
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
 
 const listBindings = vi.fn();
 const createBinding = vi.fn();
@@ -93,10 +101,12 @@ vi.mock("../store/AppContext", () => ({
 
 function renderPlatforms(): void {
   render(
-    <ThemeProvider>
-      <Platforms />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter initialEntries={["/platforms"]}>
+      <ThemeProvider>
+        <Platforms />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
 }
 
