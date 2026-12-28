@@ -148,11 +148,11 @@ def _normalize_host(host: str) -> str:
     return candidate
 
 
-def _resolve_addresses(candidate: str) -> list[str]:
+def _resolve_addresses(candidate: str, label: str = "代理") -> list[str]:
     try:
         infos = socket.getaddrinfo(candidate, None)
     except socket.gaierror as error:
-        raise ValueError(f"代理主机解析失败: {error}") from error
+        raise ValueError(f"{label}主机解析失败: {error}") from error
     return [str(info[4][0]) for info in infos]
 
 
@@ -164,11 +164,10 @@ def _proxy_address_allowed(
     return not _is_blocked(ip)
 
 
-def validate_proxy_host(host: str) -> str:
-    """Validate a proxy host; returns the canonical hostname or raises ValueError."""
+def _check_host(host: str, label: str) -> str:
     candidate: str = _normalize_host(host)
     if not candidate:
-        raise ValueError("代理地址为空")
+        raise ValueError(f"{label}地址为空")
     docker_host: bool = candidate.lower() in DOCKER_HOST_NAMES
     try:
         ip: ipaddress.IPv4Address | ipaddress.IPv6Address | None = ipaddress.ip_address(candidate)
@@ -176,12 +175,24 @@ def validate_proxy_host(host: str) -> str:
         ip = None
     if ip is not None:
         if _is_blocked(ip):
-            raise ValueError("代理地址不允许(私网/保留地址)")
+            raise ValueError(f"{label}地址不允许(私网/保留地址)")
         return candidate
-    for address in _resolve_addresses(candidate):
+    for address in _resolve_addresses(candidate, label):
         if not _proxy_address_allowed(ipaddress.ip_address(address), docker_host):
-            raise ValueError("代理地址不允许(解析到私网/保留地址)")
+            raise ValueError(f"{label}地址不允许(解析到私网/保留地址)")
     return candidate
+
+
+def validate_proxy_host(host: str) -> str:
+    """Validate a proxy host; returns the canonical hostname or raises ValueError."""
+    return _check_host(host, "代理")
+
+
+# IMAP 主机与代理同策略, 报错写明 "邮件服务器"
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-mail-host-error-wording.md
+def validate_mail_host(host: str) -> str:
+    """Validate an IMAP server host with the proxy policy and mail-server wording."""
+    return _check_host(host, "邮件服务器")
 
 
 def resolve_proxy_host(host: str) -> str:

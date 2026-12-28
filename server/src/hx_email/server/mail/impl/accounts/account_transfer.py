@@ -9,7 +9,7 @@ from hx_email.server.mail.email_accounts import (
     DuplicateUsableEmailError,
     add_email_account,
 )
-from hx_email.server.mail.imap.impl.address_guard import validate_proxy_host
+from hx_email.server.mail.imap.impl.address_guard import validate_mail_host
 
 # Inlined from providers.py (kept here to avoid a 7th file in impl/)
 
@@ -253,7 +253,7 @@ def update_account_credentials(
     parsed: ParsedAccountLine,
 ) -> None:
     if parsed.imap_host.strip():
-        validate_proxy_host(parsed.imap_host)
+        validate_mail_host(parsed.imap_host)
     with connect(settings) as connection:
         connection.execute(
             """

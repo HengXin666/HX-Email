@@ -24,7 +24,7 @@ from hx_email.database import utc_now_iso
 from hx_email.security import ENCRYPTED_PREFIX, load_secret_key
 from hx_email.server.auth import require_inserted_id
 from hx_email.server.mail.email_accounts import DuplicateUsableEmailError
-from hx_email.server.mail.imap.impl.address_guard import validate_proxy_host
+from hx_email.server.mail.imap.impl.address_guard import validate_mail_host
 
 BATCH_COMMIT_EVERY: int = 300
 
@@ -122,6 +122,8 @@ def _add_account(
     return account_id
 
 
+# imap_host 用 validate_mail_host, 报错写明邮件服务器
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-mail-host-error-wording.md
 def _update_credentials(
     connection: sqlite3.Connection,
     user_id: int,
@@ -131,7 +133,7 @@ def _update_credentials(
 ) -> None:
     """Mirrors ``account_transfer.update_account_credentials``."""
     if op.imap_host.strip():
-        validate_proxy_host(op.imap_host)
+        validate_mail_host(op.imap_host)
     connection.execute(
         """
         UPDATE email_accounts
@@ -206,7 +208,7 @@ def execute_batch_ops(
                         f"Group does not allow provider '{op.provider}' (channel restricted)"
                     )
                 if op.imap_host.strip():
-                    validate_proxy_host(op.imap_host)
+                    validate_mail_host(op.imap_host)
                 account_id = _add_account(connection, user_id, op, group_id, fernet)
                 added_ids[op.address] = account_id
             imported += 1
