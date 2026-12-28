@@ -109,6 +109,8 @@ def serialize_temp_mailbox(mailbox: TempMailbox) -> dict[str, object]:
     }
 
 
+# imap_password 只写不读: 只回 has_imap_password
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-account-password-write-only.md
 def serialize_email_account(account: EmailAccount) -> dict[str, object]:
     imap_password: str = effective_imap_password(account)
     return {
@@ -120,7 +122,6 @@ def serialize_email_account(account: EmailAccount) -> dict[str, object]:
         "imap_host": account.imap_host,
         "imap_port": account.imap_port,
         "username": account.username,
-        "imap_password": imap_password,
         "client_id": account.client_id,
         "refresh_token": "",
         "has_imap_password": bool(imap_password),

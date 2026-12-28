@@ -32,6 +32,8 @@ from hx_email.server.mail.impl.accounts.account_helpers import InvalidPrimaryAdd
 from hx_email.server.mail.impl.patrol.options import assert_group_allows_provider
 
 
+# 空密码 = 不修改 (只写语义)
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-account-password-write-only.md
 def register_email_account_routes(router: APIRouter, settings: Settings) -> None:
     @router.post("/email-accounts", status_code=status.HTTP_201_CREATED)
     def create_email_account(
@@ -212,7 +214,7 @@ def register_email_account_routes(router: APIRouter, settings: Settings) -> None
                 user.id,
                 account_id,
                 email=payload.email,
-                password=payload.password,
+                password=payload.password or None,
                 client_id=payload.client_id,
                 refresh_token=payload.refresh_token,
                 group_id=payload.group_id,
