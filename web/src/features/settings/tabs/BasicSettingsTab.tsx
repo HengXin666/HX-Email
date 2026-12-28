@@ -308,44 +308,57 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
             秒后再刷新，避免同批秒级连刷被微软风控引擎聚类标记为 compromised（security interrupt for
             collecting proof，20260823 实测： 4 个账号同一刷新批次 3 秒内同时被标）。
           </div>
-          <Field label="批量刷新错峰上限（秒，0 = 关闭错峰）">
-            <Input
-              type="number"
-              value={settings.refresh_stagger_max_seconds ?? "20"}
-              onChange={(event) => setSetting("refresh_stagger_max_seconds", event.target.value)}
-            />
-          </Field>
-          <Field label="全局刷新并发数（1..64，默认 8）">
-            <Input
-              type="number"
-              min="1"
-              max="64"
-              value={settings.refresh_concurrent_workers ?? "8"}
-              onChange={(event) => setSetting("refresh_concurrent_workers", event.target.value)}
-            />
-          </Field>
+          {/* 系统级设置只有管理员能保存 */}
+          {user?.is_admin && (
+            <>
+              <Field label="批量刷新错峰上限（秒，0 = 关闭错峰）">
+                <Input
+                  type="number"
+                  value={settings.refresh_stagger_max_seconds ?? "20"}
+                  onChange={(event) =>
+                    setSetting("refresh_stagger_max_seconds", event.target.value)
+                  }
+                />
+              </Field>
+              <Field label="全局刷新并发数（1..64，默认 8）">
+                <Input
+                  type="number"
+                  min="1"
+                  max="64"
+                  value={settings.refresh_concurrent_workers ?? "8"}
+                  onChange={(event) => setSetting("refresh_concurrent_workers", event.target.value)}
+                />
+              </Field>
+            </>
+          )}
           <GlobalRefreshCard toast={toast} />
-          <div className="flex items-center justify-between rounded-md border border-gh-border bg-gh-canvas-inset p-3">
-            <div>
-              <div className="text-sm text-gh-text">后台定时随机刷新</div>
-              <div className="text-xs text-gh-text-secondary">
-                平台按周期自动刷新全部账号 token（错峰执行），巡检只读状态
+          {user?.is_admin && (
+            <>
+              <div className="flex items-center justify-between rounded-md border border-gh-border bg-gh-canvas-inset p-3">
+                <div>
+                  <div className="text-sm text-gh-text">后台定时随机刷新</div>
+                  <div className="text-xs text-gh-text-secondary">
+                    平台按周期自动刷新全部账号 token（错峰执行），巡检只读状态
+                  </div>
+                </div>
+                <SettingsToggle
+                  enabled={settings.refresh_schedule_enabled === "true"}
+                  onChange={(value) =>
+                    setSetting("refresh_schedule_enabled", value ? "true" : "false")
+                  }
+                />
               </div>
-            </div>
-            <SettingsToggle
-              enabled={settings.refresh_schedule_enabled === "true"}
-              onChange={(value) => setSetting("refresh_schedule_enabled", value ? "true" : "false")}
-            />
-          </div>
-          <Field label="定时刷新间隔（秒，60..86400，默认 3600）">
-            <Input
-              type="number"
-              value={settings.refresh_schedule_interval_seconds ?? "3600"}
-              onChange={(event) =>
-                setSetting("refresh_schedule_interval_seconds", event.target.value)
-              }
-            />
-          </Field>
+              <Field label="定时刷新间隔（秒，60..86400，默认 3600）">
+                <Input
+                  type="number"
+                  value={settings.refresh_schedule_interval_seconds ?? "3600"}
+                  onChange={(event) =>
+                    setSetting("refresh_schedule_interval_seconds", event.target.value)
+                  }
+                />
+              </Field>
+            </>
+          )}
           <div>
             <div className="mb-2 text-sm text-gh-text">最近刷新时间（按最近刷新排序）</div>
             <div className="max-h-60 divide-y divide-gh-border overflow-y-auto rounded-md border border-gh-border">
