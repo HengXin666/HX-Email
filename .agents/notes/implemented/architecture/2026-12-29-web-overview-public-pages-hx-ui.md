@@ -7,6 +7,7 @@ Decision-ID: web-overview-public-pages-hx-ui
 ## Code
 
 - `web/src/pages/impl/OverviewWorkbench.tsx`
+- `web/src/pages/Home.tsx`
 
 ## Problem
 
@@ -21,6 +22,9 @@ Decision-ID: web-overview-public-pages-hx-ui
   (缺省 = 最新邮件, 切换进历史), 选中邮箱写 `?email=<id>` (replace, 不刷历史); id 不在可见列表时回落到第一个
 - 颜色只用令牌类 (`text-info`, `bg-chart-1/10`, `bg-brand-soft`) 或 `var(--token)`; 分组色是用户数据,
   仍经 `tint` 上徽章, 没有分组色时不再补灰色 hex
+
+- 首页与法务页: hero 底纹用 `Backdrop` (glow + grid, 跟随主题), 卡片用 `Card`, 入口用 `Button asChild` 包
+  路由链接, 语言切换是两个 `aria-pressed` 按钮 (不用单选 ToggleGroup, 读屏与测试都按按钮找)
 
 ## Alternatives considered
 

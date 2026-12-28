@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "@hx/ui/ui/alert";
 import React from "react";
 import { CONTACT_EMAIL } from "./i18n";
 import type { LegalSection } from "./privacyContent";
@@ -11,7 +12,7 @@ export const LegalSections: React.FC<LegalSectionsProps> = ({ sections, contactL
   <>
     {sections.map((section, index) => (
       <section key={section.heading}>
-        <h2 className="mb-3 mt-9 text-xl text-gh-text">{section.heading}</h2>
+        <h2 className="mt-9 mb-3 text-xl font-semibold text-foreground">{section.heading}</h2>
         {section.paragraphs?.map((paragraph) => (
           <p key={paragraph} className="mb-3.5">
             {paragraph}
@@ -27,16 +28,16 @@ export const LegalSections: React.FC<LegalSectionsProps> = ({ sections, contactL
           </ul>
         )}
         {section.highlight && (
-          <div className="mb-3.5 rounded-[10px] border border-gh-border bg-gh-canvas-subtle p-5 text-sm text-gh-text-muted">
-            {section.highlight}
-          </div>
+          <Alert variant="info" className="mb-3.5">
+            <AlertDescription>{section.highlight}</AlertDescription>
+          </Alert>
         )}
         {index === sections.length - 1 && (
           <p>
             {contactLabel}{" "}
             <a
               href={`mailto:${CONTACT_EMAIL}`}
-              className="text-gh-accent transition hover:underline"
+              className="text-brand underline-offset-4 hover:underline"
             >
               {CONTACT_EMAIL}
             </a>
