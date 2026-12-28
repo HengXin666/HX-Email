@@ -10,7 +10,8 @@ interface ChartPoint {
 export interface ChartSeries {
   key: string;
   label: string;
-  color: string;
+  /** 缺省按序取 --chart-1..5 */
+  color?: string;
   points: ChartPoint[];
   fill?: boolean;
 }
@@ -24,18 +25,22 @@ interface StatChartProps {
 }
 
 /**
- * 轻量 SVG 折线图 (无第三方依赖):
+ * 轻量 SVG 折线图; 不用 @hx/ui AreaTrend: 它的提示框不带逐点明细 (detail) 和 valueFormatter
  * - 折线/面积用归一化 viewBox 绘制, 坐标文字用 HTML 避免拉伸变形
  * - 左侧纵坐标刻度 (0 / 中值 / 最大值)
  * - 鼠标悬浮显示横轴标签与各序列取值 (参考线 + 悬浮提示)
  */
 export const StatChart: React.FC<StatChartProps> = ({
-  series,
+  series: rawSeries,
   height = 168,
   valueFormatter = (value) => String(value),
   maxValue,
 }) => {
   const chartRef = useRef<HTMLDivElement | null>(null);
+  const series = useMemo(
+    () => rawSeries.map((s, i) => ({ ...s, color: s.color ?? `var(--chart-${(i % 5) + 1})` })),
+    [rawSeries],
+  );
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
   const allValues: number[] = useMemo(
@@ -88,7 +93,7 @@ export const StatChart: React.FC<StatChartProps> = ({
       <div className="flex">
         {/* 纵坐标刻度 */}
         <div
-          className="flex w-9 shrink-0 flex-col justify-between pr-1 text-right text-[10px] text-gh-text-muted tabular-nums"
+          className="flex w-9 shrink-0 flex-col justify-between pr-1 text-right text-[10px] text-muted-foreground tabular-nums"
           style={{ height }}
         >
           {yTicks.map((tick) => (
@@ -169,7 +174,7 @@ export const StatChart: React.FC<StatChartProps> = ({
                     cy={y}
                     r="2.6"
                     fill={s.color}
-                    stroke="#0d1117"
+                    stroke="var(--background)"
                     strokeWidth="0.8"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -179,7 +184,7 @@ export const StatChart: React.FC<StatChartProps> = ({
           {/* 悬浮提示 */}
           {hoverIndex !== null && hoveredLabel && (
             <div
-              className="pointer-events-none absolute z-10 rounded-md border border-gh-border bg-gh-canvas-inset px-2 py-1.5 text-[11px] shadow-lg"
+              className="pointer-events-none absolute z-10 rounded-md border bg-popover px-2 py-1.5 text-[11px] text-popover-foreground shadow-md"
               style={{
                 left: `${Math.min(88, Math.max(12, hoverX))}%`,
                 top: 4,
@@ -187,12 +192,10 @@ export const StatChart: React.FC<StatChartProps> = ({
                 maxWidth: 180,
               }}
             >
-              <div className="font-medium text-gh-text">{hoveredLabel}</div>
+              <div className="font-medium">{hoveredLabel}</div>
               {(() => {
                 const detail = series[0]?.points[hoverIndex]?.detail;
-                return detail ? (
-                  <div className="mt-0.5 text-gh-text-secondary">{detail}</div>
-                ) : null;
+                return detail ? <div className="mt-0.5 text-muted-foreground">{detail}</div> : null;
               })()}
               {series.map((s) => {
                 const point = s.points[hoverIndex];
@@ -203,8 +206,8 @@ export const StatChart: React.FC<StatChartProps> = ({
                       className="inline-block h-2 w-2 rounded-xs"
                       style={{ background: s.color }}
                     />
-                    <span className="text-gh-text-secondary">{s.label}</span>
-                    <span className="ml-auto pl-2 font-semibold text-gh-text tabular-nums">
+                    <span className="text-muted-foreground">{s.label}</span>
+                    <span className="ml-auto pl-2 font-semibold tabular-nums">
                       {valueFormatter(point.value)}
                     </span>
                   </div>
@@ -215,7 +218,7 @@ export const StatChart: React.FC<StatChartProps> = ({
         </div>
       </div>
       {/* 横轴刻度 */}
-      <div className="mt-1 flex items-center justify-between pl-9 text-[10px] text-gh-text-muted">
+      <div className="mt-1 flex items-center justify-between pl-9 text-[10px] text-muted-foreground">
         {tickIndexes.map((index) => {
           const label: string = series[0]?.points[index]?.label ?? "";
           return (
@@ -229,7 +232,7 @@ export const StatChart: React.FC<StatChartProps> = ({
         {series.map((s) => (
           <span
             key={s.key}
-            className="inline-flex items-center gap-1.5 text-[11px] text-gh-text-secondary"
+            className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"
           >
             <span className="inline-block h-0.5 w-4 rounded-full" style={{ background: s.color }} />
             {s.label}
