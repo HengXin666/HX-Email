@@ -79,3 +79,27 @@ test("an older slow response does not replace a newer one", async () => {
   expect(screen.queryByText("old@example.com")).not.toBeInTheDocument();
   expect(screen.getByText("new@example.com")).toBeInTheDocument();
 });
+
+test("danger actions ask for confirmation; filters come from the query string", async () => {
+  list.mockResolvedValue(page("a@example.com"));
+  vi.mocked(api.executePoolAction).mockResolvedValue({ success: true, message: "ok" });
+  render(
+    <MemoryRouter initialEntries={["/pool-admin?status=available&q=a&page=2"]}>
+      <ThemeProvider>
+        <PoolAdmin />
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+  await waitFor(() =>
+    expect(list).toHaveBeenCalledWith({
+      page: 2,
+      page_size: 20,
+      pool_status: "available",
+      search: "a",
+    }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "冻结" }));
+  expect(api.executePoolAction).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "确认" }));
+  await waitFor(() => expect(api.executePoolAction).toHaveBeenCalledWith(1, "freeze"));
+});

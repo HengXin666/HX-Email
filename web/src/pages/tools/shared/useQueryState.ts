@@ -1,5 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useDebouncedValue } from "./useDebouncedValue";
 
 type QueryPatch = Record<string, string | number | null | undefined>;
 
@@ -42,4 +43,28 @@ export function useQueryState(): QueryState {
 export function readPage(value: string): number {
   const page: number = Number.parseInt(value, 10);
   return Number.isFinite(page) && page > 0 ? page : 1;
+}
+
+/** 输入框草稿即时更新, 停顿后写回查询串 (replace) 并回到第 1 页; 查询串被外部改动时同步回草稿 */
+export function useDebouncedQueryParam(
+  query: QueryState,
+  key: string,
+  delayMs = 300,
+): [string, (value: string) => void] {
+  const urlValue: string = query.get(key);
+  const [draft, setDraft] = useState<string>(urlValue);
+  const debounced: string = useDebouncedValue(draft, delayMs);
+  const lastSent = useRef<string>(urlValue);
+  const { update } = query;
+  useEffect(() => {
+    if (debounced === lastSent.current) return;
+    lastSent.current = debounced;
+    update({ [key]: debounced, page: null }, { replace: true });
+  }, [debounced, key, update]);
+  useEffect(() => {
+    if (urlValue === lastSent.current) return;
+    lastSent.current = urlValue;
+    setDraft(urlValue);
+  }, [urlValue]);
+  return [draft, setDraft];
 }
