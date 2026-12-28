@@ -9,6 +9,7 @@ import type {
   RouterActionSpec,
 } from "../../types/messaging";
 import { GithubUserConnect } from "./GithubUserConnect";
+import "../messaging/jsdom_shims";
 
 function account(config: Record<string, string> = {}): MessagingInstance {
   return {
