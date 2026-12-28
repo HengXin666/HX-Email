@@ -1,5 +1,16 @@
 import { Button } from "@hx/ui/ui/button";
-import React, { useEffect, useMemo, useState } from "react";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemMeta,
+  ItemTitle,
+} from "@hx/ui/ui/item";
+import { Tabs, TabsList, TabsTrigger } from "@hx/ui/ui/tabs";
+import React, { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   IconChevronRight,
   IconCode,
@@ -22,7 +33,7 @@ import type {
 } from "../../types";
 import { OverviewEmailList } from "./OverviewEmailList";
 import { OverviewLatestMail } from "./OverviewLatestMail";
-import { OperationPanel, OverviewMetrics } from "./OverviewWorkbenchWidgets";
+import { OperationPanel, OverviewMetrics, PaneHeader } from "./OverviewWorkbenchWidgets";
 
 interface OverviewWorkbenchProps {
   overview: Overview | null;
@@ -39,6 +50,8 @@ interface OverviewWorkbenchProps {
   onNavigate: (path: string) => void;
 }
 
+type MailView = "latest" | "emails";
+
 interface FlowStep {
   key: string;
   title: string;
@@ -46,9 +59,13 @@ interface FlowStep {
   metric: string;
   path: string;
   icon: React.FC<{ size?: number; className?: string }>;
-  color: string;
+  tone: string;
 }
 
+/**
+ * 视图与选中邮箱在查询串
+ * .agents/notes/implemented/architecture/2026-12-29-web-overview-public-pages-hx-ui.md
+ */
 export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   overview,
   emails,
@@ -63,24 +80,36 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   onRefreshStats,
   onNavigate,
 }) => {
+  const [params, setParams] = useSearchParams();
   const visibleEmails = useMemo(
     () => emails.filter((email) => email.kind !== "alias" && email.status !== "archived"),
     [emails],
   );
-  const [selectedEmailId, setSelectedEmailId] = useState<number | null>(null);
-  const [mailView, setMailView] = useState<"latest" | "emails">("latest");
+  const mailView: MailView = params.get("view") === "emails" ? "emails" : "latest";
+  const requestedId = Number(params.get("email"));
+  const selectedEmail =
+    visibleEmails.find((email) => email.id === requestedId) ?? visibleEmails[0] ?? null;
+  const selectedEmailId = selectedEmail?.id ?? null;
 
-  useEffect(() => {
-    if (visibleEmails.length === 0) {
-      setSelectedEmailId(null);
-      return;
-    }
-    if (!visibleEmails.some((email) => email.id === selectedEmailId)) {
-      setSelectedEmailId(visibleEmails[0].id);
-    }
-  }, [selectedEmailId, visibleEmails]);
+  const setMailView = (view: string): void => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (view === "emails") next.set("view", "emails");
+      else next.delete("view");
+      return next;
+    });
+  };
+  const selectEmail = (emailId: number): void => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("email", String(emailId));
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
-  const selectedEmail = visibleEmails.find((email) => email.id === selectedEmailId) ?? null;
   const activeEmails = visibleEmails.filter((email) => email.status === "active").length;
   const tempEmails = visibleEmails.filter((email) => email.kind === "temp").length;
   const flowSteps: FlowStep[] = [
@@ -91,7 +120,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
       metric: `${activeEmails}/${visibleEmails.length}`,
       path: "/accounts",
       icon: IconMail,
-      color: "#58a6ff",
+      tone: "bg-info/10 text-info",
     },
     {
       key: "verification",
@@ -100,7 +129,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
       metric: `${verificationStats?.today_extractions ?? 0} 今日`,
       path: "/accounts",
       icon: IconKey,
-      color: "#d29922",
+      tone: "bg-warning/10 text-warning",
     },
     {
       key: "bindings",
@@ -109,7 +138,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
       metric: `${overview?.binding_count ?? 0} 绑定`,
       path: "/platforms",
       icon: IconLink,
-      color: "#3fb950",
+      tone: "bg-success/10 text-success",
     },
     {
       key: "pool",
@@ -118,7 +147,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
       metric: `${poolStats?.available ?? overview?.pool_available_count ?? 0} 可用`,
       path: "/pool-admin",
       icon: IconDatabase,
-      color: "#a371f7",
+      tone: "bg-chart-1/10 text-chart-1",
     },
     {
       key: "api",
@@ -127,7 +156,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
       metric: "42 端点",
       path: "/api",
       icon: IconCode,
-      color: "#f0883e",
+      tone: "bg-chart-3/10 text-chart-3",
     },
   ];
 
@@ -141,117 +170,82 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
           accountCount={accounts.length}
         />
 
-        <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-gh-border bg-gh-canvas-subtle lg:flex-1 lg:flex-row">
-          <aside className="lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-gh-border bg-gh-canvas">
-            <div className="min-h-12 px-5 py-3 flex items-center justify-between border-b border-gh-border">
-              <span className="text-xs font-semibold text-gh-text-muted uppercase tracking-wider">
-                资源流程
-              </span>
-              <button
-                type="button"
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground lg:flex-1 lg:flex-row">
+          <aside className="shrink-0 border-b lg:w-72 lg:border-r lg:border-b-0">
+            <PaneHeader title="资源流程">
+              <Button
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => void onRefreshStats()}
                 disabled={statsLoading}
-                className="p-1 rounded-md text-gh-text-muted hover:text-gh-text hover:bg-gh-border/40 transition-colors disabled:opacity-50"
+                aria-label="刷新统计"
                 title="刷新统计"
               >
-                <IconRefresh size={14} />
-              </button>
-            </div>
-            <div className="p-3 space-y-2">
+                <IconRefresh size={14} className={statsLoading ? "animate-spin" : ""} />
+              </Button>
+            </PaneHeader>
+            <ItemGroup roving size="lg" className="gap-1 p-3">
               {flowSteps.map((step) => (
-                <button
-                  key={step.key}
-                  type="button"
-                  onClick={() => onNavigate(step.path)}
-                  className="w-full flex items-center gap-3 rounded-md px-3 py-3 text-left text-gh-text-muted hover:text-gh-text hover:bg-gh-border/35 transition-colors"
-                >
-                  <span
-                    className="w-8 h-8 rounded-md flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: `${step.color}20`, color: step.color }}
-                  >
-                    <step.icon size={15} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-gh-text truncate">
-                        {step.title}
-                      </span>
-                      <span className="text-[11px] text-gh-text-secondary whitespace-nowrap">
-                        {step.metric}
-                      </span>
-                    </span>
-                    <span className="block text-xs text-gh-text-secondary truncate">
-                      {step.desc}
-                    </span>
-                  </span>
-                  <IconChevronRight size={13} className="shrink-0 opacity-60" />
-                </button>
+                <Item key={step.key} asChild interactive>
+                  <button type="button" onClick={() => onNavigate(step.path)}>
+                    <ItemMedia variant="icon" className={`rounded-md ${step.tone}`}>
+                      <step.icon size={15} />
+                    </ItemMedia>
+                    <ItemContent>
+                      <ItemTitle>{step.title}</ItemTitle>
+                      <ItemDescription>{step.desc}</ItemDescription>
+                    </ItemContent>
+                    <ItemMeta className="flex-row items-center gap-1">
+                      {step.metric}
+                      <IconChevronRight size={13} className="opacity-60" />
+                    </ItemMeta>
+                  </button>
+                </Item>
               ))}
-            </div>
+            </ItemGroup>
           </aside>
 
-          <main className="flex-1 min-w-0 min-h-[320px] flex flex-col">
-            <div className="flex min-h-14 flex-col items-stretch justify-between gap-3 border-b border-gh-border bg-gh-canvas/70 px-5 py-3 sm:flex-row sm:items-center sm:gap-4">
-              <div>
-                <h2 className="text-sm font-semibold text-gh-text">
+          <section className="flex min-h-[320px] min-w-0 flex-1 flex-col" aria-label="邮件">
+            <div className="flex min-h-14 flex-col items-stretch justify-between gap-3 border-b px-5 py-3 sm:flex-row sm:items-center sm:gap-4">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold">
                   {mailView === "latest" ? "所有邮箱的最新邮件" : "可用邮箱主工作区"}
                 </h2>
-                <p className="text-[11px] text-gh-text-secondary">
+                <p className="text-xs text-muted-foreground">
                   {mailView === "latest"
                     ? "按收取时间汇总，选中邮件后可继续处理对应可用邮箱"
                     : "选中邮箱后在右侧执行验证码、平台绑定、邮箱池和 API 下一步"}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setMailView("latest")}
-                  className={`whitespace-nowrap px-2.5 py-1.5 text-xs rounded-md border transition-colors ${
-                    mailView === "latest"
-                      ? "border-gh-accent bg-gh-accent/10 text-gh-accent"
-                      : "border-gh-border text-gh-text-muted hover:text-gh-text"
-                  }`}
-                >
-                  最新邮件
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMailView("emails")}
-                  className={`whitespace-nowrap px-2.5 py-1.5 text-xs rounded-md border transition-colors ${
-                    mailView === "emails"
-                      ? "border-gh-accent bg-gh-accent/10 text-gh-accent"
-                      : "border-gh-border text-gh-text-muted hover:text-gh-text"
-                  }`}
-                >
-                  邮箱
-                </button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="whitespace-nowrap"
-                  onClick={() => onNavigate("/accounts")}
-                >
+              <div className="flex flex-wrap items-center gap-2">
+                <Tabs value={mailView} onValueChange={setMailView}>
+                  <TabsList>
+                    <TabsTrigger value="latest">最新邮件</TabsTrigger>
+                    <TabsTrigger value="emails">邮箱</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+                <Button variant="outline" size="sm" onClick={() => onNavigate("/accounts")}>
                   <IconMail size={13} /> 打开工作台
                 </Button>
               </div>
             </div>
-            <div className="flex-1 min-w-0 overflow-auto">
+            <div className="min-w-0 flex-1 overflow-auto">
               {mailView === "latest" ? (
                 <OverviewLatestMail
                   messages={latestMessages}
                   selectedEmailId={selectedEmailId}
-                  onSelectEmail={setSelectedEmailId}
+                  onSelectEmail={selectEmail}
                 />
               ) : (
                 <OverviewEmailList
                   emails={visibleEmails}
                   accounts={accounts}
                   selectedEmailId={selectedEmailId}
-                  onSelectEmail={setSelectedEmailId}
+                  onSelectEmail={selectEmail}
                 />
               )}
             </div>
-          </main>
+          </section>
 
           <OperationPanel
             selectedEmail={selectedEmail}
