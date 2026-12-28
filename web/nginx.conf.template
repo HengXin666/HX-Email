@@ -9,6 +9,16 @@ server {
     # Data import payloads can be large
     client_max_body_size 64m;
 
+    # Text compression (stock nginx image ships gzip off). text/event-stream
+    # is not listed, so SSE through /api/ stays unbuffered.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types text/css text/plain text/javascript application/javascript application/json
+               application/manifest+json image/svg+xml;
+
     # Business API (/api/v1) + external API (/api/external)
     location /api/ {
         proxy_pass ${API_TARGET};
@@ -50,24 +60,39 @@ server {
         proxy_pass ${API_TARGET};
     }
 
+    # Vite output under /assets/ is content-hashed: cache forever.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
     # Brand pages (home / privacy / terms) are React SPA routes now. Google
     # OAuth brand verification requires publicly reachable homepage + privacy
     # policy URLs; serve the SPA shell directly (no redirect) at those clean
     # URLs and their legacy .html aliases, so proxies that rewrite Location
     # headers can never break the public URLs Google reviewers fetch.
+    # no-cache = always revalidate (cheap 304), never a stale snapshot.
     location ~ ^/(home\.html|home/?$|privacy\.html|privacy/?$|privacy-policy/?$|terms\.html|terms/?$|terms-of-service/?$) {
         try_files /index.html =404;
-        add_header Cache-Control "no-store, max-age=0" always;
+        add_header Cache-Control "no-cache" always;
     }
 
     # Site root serves the SPA; visitors without a session land on /home.
-    location = / { try_files /index.html =404; }
+    location = / {
+        try_files /index.html =404;
+        add_header Cache-Control "no-cache" always;
+    }
 
-    # Static assets must never be cached by the CDN/proxies so Google
-    # reviewers always fetch the latest content (no stale snapshots).
-    location ~ ^/(index\.html|manifest\.webmanifest|robots\.txt|favicon\.svg|icon-[0-9]+\.png)$ {
+    # Unhashed shell files: revalidate on every load.
+    location ~ ^/(index\.html|manifest\.webmanifest|robots\.txt|favicon\.svg)$ {
         try_files $uri =404;
-        add_header Cache-Control "no-store, max-age=0" always;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    # Unhashed PWA icons: short cache, then revalidate.
+    location ~ ^/icon-[0-9]+\.png$ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=86400" always;
     }
 
     # Google site-verification files uploaded through the admin UI are stored
@@ -80,8 +105,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # SPA fallback for react-router paths
+    # SPA fallback for react-router paths (serves index.html: revalidate)
     location / {
         try_files $uri /index.html;
+        add_header Cache-Control "no-cache" always;
     }
 }
