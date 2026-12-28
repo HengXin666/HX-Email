@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@hx/ui/theme";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 import { api } from "../api/client";
@@ -57,4 +57,20 @@ test("an older slow response does not replace the newer filter result", async ()
   resolveOld(logs("older stale row"));
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.queryAllByText("older stale row")).toHaveLength(0);
+});
+
+test("filters and paging come from the query string; a row opens its detail", async () => {
+  getLogs.mockResolvedValue({ ...logs("row detail"), total: 120 });
+  render(
+    <MemoryRouter initialEntries={["/audit?action=delete&page=2"]}>
+      <ThemeProvider>
+        <AuditLog />
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+  await waitFor(() =>
+    expect(getLogs).toHaveBeenCalledWith({ limit: 50, offset: 50, action: "delete" }),
+  );
+  fireEvent.click((await screen.findAllByText("row detail"))[0]);
+  expect(await screen.findByText("审计记录 #1")).toBeInTheDocument();
 });
