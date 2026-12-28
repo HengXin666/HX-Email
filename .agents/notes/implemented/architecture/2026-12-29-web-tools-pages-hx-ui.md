@@ -9,6 +9,7 @@ Decision-ID: web-tools-pages-hx-ui
 - `web/src/pages/AuditLog.tsx`
 - `web/src/pages/tools/shared/useQueryState.ts`
 - `web/src/pages/tools/audit-log/auditColumns.tsx`
+- `web/src/pages/tools/refresh-log/refreshColumns.tsx`
 
 ## Problem
 
