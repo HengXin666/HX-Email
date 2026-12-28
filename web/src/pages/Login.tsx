@@ -1,9 +1,9 @@
 import { motion } from "framer-motion";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import slidingBack from "../assets/sliding-back.jpg";
 import slidingForm from "../assets/sliding-form.png";
-import { useToast } from "../components/ui/Toast";
 import { useApp } from "../store/AppContext";
 import { AuthButton, FloatingInput } from "./impl/LoginControls";
 import { getStoredPrefs, persistLoginPrefs } from "./impl/login_prefs";
@@ -23,7 +23,7 @@ export const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const autoLoginTried = useRef(false);
   const { login, register } = useApp();
-  const { toast } = useToast();
+
   const navigate = useNavigate();
 
   const canLogin = username.trim() !== "" && password !== "";
@@ -39,10 +39,10 @@ export const Login: React.FC = () => {
     try {
       await login(username, password);
       persistLoginPrefs(username, password, rememberPassword, autoLogin);
-      toast("登录成功，欢迎回来", "success");
+      toast.success("登录成功，欢迎回来");
       navigate("/overview");
     } catch (err: any) {
-      toast(err.message || "登录失败", "error");
+      toast.error(err.message || "登录失败");
       setLoading(false);
     }
   };
@@ -54,10 +54,10 @@ export const Login: React.FC = () => {
     try {
       await register(registerUsername, registerPassword);
       persistLoginPrefs(registerUsername, registerPassword, rememberPassword, autoLogin);
-      toast("注册成功，已登录", "success");
+      toast.success("注册成功，已登录");
       navigate("/overview");
     } catch (err: any) {
-      toast(err.message || "注册失败", "error");
+      toast.error(err.message || "注册失败");
       setLoading(false);
     }
   };
@@ -72,10 +72,10 @@ export const Login: React.FC = () => {
     try {
       if (window.sessionStorage?.getItem("hx_session_expired")) {
         window.sessionStorage?.removeItem("hx_session_expired");
-        toast("登录已过期，请重新登录", "info");
+        toast.info("登录已过期，请重新登录");
       }
     } catch {}
-  }, [toast]);
+  }, []);
 
   return (
     <div
@@ -241,13 +241,13 @@ export const Login: React.FC = () => {
       <button
         type="button"
         onClick={() => setMode(mode === "login" ? "register" : "login")}
-        className="mx-auto mt-6 rounded-md border border-white/20 bg-black/35 px-4 py-2 text-sm text-white backdrop-blur md:hidden"
+        className="mx-auto mt-6 rounded-md border border-white/20 bg-black/35 px-4 py-2 text-sm text-white backdrop-blur-sm md:hidden"
       >
         {mode === "login" ? "新用户? 去注册" : "已拥有账号，去登录"}
       </button>
 
       <footer className="mt-4 flex items-center justify-center">
-        <div className="flex items-center gap-4 rounded-full border border-white/15 bg-black/40 px-5 py-2 text-xs text-white backdrop-blur">
+        <div className="flex items-center gap-4 rounded-full border border-white/15 bg-black/40 px-5 py-2 text-xs text-white backdrop-blur-sm">
           <a href="/home" className="transition hover:text-[#24d97f]">
             产品首页
           </a>

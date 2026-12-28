@@ -1,6 +1,6 @@
 import React from "react";
+import { toast } from "sonner";
 import { IconAlertTriangle, IconCheck, IconCopy, IconLink } from "../../components/icons";
-import { useToast } from "../../components/ui/Toast";
 import { copyToClipboard } from "../../utils/clipboard";
 
 const GOOGLE_MAIL_SCOPE = "https://mail.google.com/";
@@ -23,7 +23,7 @@ function GuideStep({ number, title, children, isComplete = false }: GuideStepPro
       className="group rounded-md border border-gh-border bg-gh-canvas-inset"
       open={number === 1}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium text-gh-text transition-colors hover:bg-gh-border/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-gh-accent/60">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium text-gh-text transition-colors hover:bg-gh-border/20 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gh-accent/60">
         <span
           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${
             isComplete
@@ -45,11 +45,9 @@ function GuideStep({ number, title, children, isComplete = false }: GuideStepPro
 }
 
 export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGuideProps) {
-  const { toast } = useToast();
-
   const handleCopy = async (value: string, label: string): Promise<void> => {
     const copied = await copyToClipboard(value);
-    toast(copied ? `${label}已复制` : `${label}复制失败，请手动复制`, copied ? "success" : "error");
+    toast[copied ? "success" : "error"](copied ? `${label}已复制` : `${label}复制失败，请手动复制`);
   };
 
   return (
@@ -82,14 +80,14 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
             <code className="text-gh-text">email</code> 和下方 Gmail Scope。
           </li>
         </ol>
-        <div className="mt-2 flex items-center gap-2 rounded border border-gh-border bg-gh-canvas px-2 py-1.5">
+        <div className="mt-2 flex items-center gap-2 rounded-sm border border-gh-border bg-gh-canvas px-2 py-1.5">
           <code className="min-w-0 flex-1 truncate text-[11px] text-gh-accent">
             {GOOGLE_MAIL_SCOPE}
           </code>
           <button
             type="button"
             onClick={() => void handleCopy(GOOGLE_MAIL_SCOPE, "Gmail Scope")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 text-[11px] text-gh-text-muted transition-colors hover:bg-gh-border/40 hover:text-gh-text focus:outline-none focus-visible:ring-2 focus-visible:ring-gh-accent/60"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-[11px] text-gh-text-muted transition-colors hover:bg-gh-border/40 hover:text-gh-text focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gh-accent/60"
             aria-label="复制 Gmail Scope"
           >
             <IconCopy size={11} /> 复制
@@ -110,12 +108,12 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
           在 Clients 中创建 OAuth client，Application type 选择 Web
           application，并将下方地址原样加入 Authorized redirect URIs。
         </p>
-        <div className="mt-2 flex items-center gap-2 rounded border border-gh-border bg-gh-canvas px-2 py-1.5">
+        <div className="mt-2 flex items-center gap-2 rounded-sm border border-gh-border bg-gh-canvas px-2 py-1.5">
           <code className="min-w-0 flex-1 break-all text-[11px] text-gh-accent">{redirectUri}</code>
           <button
             type="button"
             onClick={() => void handleCopy(redirectUri, "回调地址")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-1 text-[11px] text-gh-text-muted transition-colors hover:bg-gh-border/40 hover:text-gh-text focus:outline-none focus-visible:ring-2 focus-visible:ring-gh-accent/60"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-[11px] text-gh-text-muted transition-colors hover:bg-gh-border/40 hover:text-gh-text focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gh-accent/60"
             aria-label="复制回调地址"
           >
             <IconCopy size={11} /> 复制

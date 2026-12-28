@@ -1,19 +1,21 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "../../components/ui/Toast";
 import { PlatformCreateModal } from "./PlatformCreateModal";
 
 function renderModal(onCreate: (names: string[]) => Promise<void>): void {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <PlatformCreateModal
         open
         existingPlatforms={[]}
         onClose={() => undefined}
         onCreate={onCreate}
       />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 }
 
@@ -36,14 +38,15 @@ describe("PlatformCreateModal", () => {
   it("skips presets that already exist", () => {
     const onCreate = vi.fn(async () => undefined);
     render(
-      <ToastProvider>
+      <ThemeProvider>
         <PlatformCreateModal
           open
           existingPlatforms={[{ id: 1, name: "GitHub" }]}
           onClose={() => undefined}
           onCreate={onCreate}
         />
-      </ToastProvider>,
+        <Toaster />
+      </ThemeProvider>,
     );
 
     const githubButton = screen.getByRole("button", { name: /GitHub/ });

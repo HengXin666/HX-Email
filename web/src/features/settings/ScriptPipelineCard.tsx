@@ -1,7 +1,12 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import React, { useState } from "react";
 import { api } from "../../api/client";
 import { IconCode, IconZap } from "../../components/icons";
-import { Button, Card, Checkbox, Input } from "../../components/ui/Primitives";
 
 interface ScriptPipelineCardProps {
   settings: Record<string, string>;
@@ -46,32 +51,36 @@ export const ScriptPipelineCard: React.FC<ScriptPipelineCardProps> = ({
   };
 
   return (
-    <Card className="p-5">
+    <Card className="block py-0 p-5">
       <h4 className="flex items-center gap-2 text-xs font-semibold text-gh-text-muted uppercase tracking-wider mb-3">
         <IconCode size={13} /> Shell 流水线
       </h4>
       <div className="space-y-3 max-w-lg">
-        <Checkbox
-          label="新邮件触发 .sh 流水线"
-          checked={settings.script_notification_enabled === "true"}
-          onChange={(isEnabled: boolean) =>
-            setSetting("script_notification_enabled", isEnabled ? "true" : "false")
-          }
-        />
-        <Input
-          label="脚本路径"
-          value={settings.script_notification_path || ""}
-          onChange={(event) => setSetting("script_notification_path", event.target.value)}
-          placeholder="/data/pipelines/new-mail.sh"
-        />
-        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_auto]">
-          <Input
-            label="超时 (秒)"
-            type="number"
-            value={settings.script_notification_timeout || "15"}
-            onChange={(event) => setSetting("script_notification_timeout", event.target.value)}
+        <Field orientation="horizontal" label="新邮件触发 .sh 流水线">
+          <Checkbox
+            checked={settings.script_notification_enabled === "true"}
+            onCheckedChange={(state) =>
+              setSetting("script_notification_enabled", state === true ? "true" : "false")
+            }
           />
-          <Button variant="secondary" size="sm" onClick={handleTest} loading={isTesting}>
+        </Field>
+        <Field label="脚本路径">
+          <Input
+            value={settings.script_notification_path || ""}
+            onChange={(event) => setSetting("script_notification_path", event.target.value)}
+            placeholder="/data/pipelines/new-mail.sh"
+          />
+        </Field>
+        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_auto]">
+          <Field label="超时 (秒)">
+            <Input
+              type="number"
+              value={settings.script_notification_timeout || "15"}
+              onChange={(event) => setSetting("script_notification_timeout", event.target.value)}
+            />
+          </Field>
+          <Button disabled={isTesting} variant="outline" size="sm" onClick={handleTest}>
+            {isTesting && <Spin size="sm" />}
             <IconZap size={13} /> 测试执行
           </Button>
         </div>

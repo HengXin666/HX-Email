@@ -1,5 +1,7 @@
+import { Card } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
 import type React from "react";
-import { Card, Input } from "../../../components/ui/Primitives";
 import { DeliveryRuntimeCard } from "../DeliveryRuntimeCard";
 import { ScriptPipelineCard } from "../ScriptPipelineCard";
 import { SectionHeader, SettingsTabFrame, ToggleRow } from "../SettingsControls";
@@ -13,7 +15,7 @@ export const AutomationSettingsTab: React.FC<SettingsTabProps> = (props) => {
   return (
     <SettingsTabFrame tabKey="automation">
       <DeliveryRuntimeCard />
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>自动轮询</SectionHeader>
         <div className="max-w-lg space-y-3">
           <ToggleRow
@@ -23,27 +25,29 @@ export const AutomationSettingsTab: React.FC<SettingsTabProps> = (props) => {
             onChange={(value) => setSetting("enable_auto_polling", value ? "true" : "false")}
           />
           <div className="max-w-xs">
-            <Input
-              label="轮询间隔 (秒)"
-              type="number"
-              min="3"
-              max="86400"
-              value={settings.polling_interval || "30"}
-              onChange={(event) => setSetting("polling_interval", event.target.value)}
-            />
+            <Field label="轮询间隔 (秒)">
+              <Input
+                type="number"
+                min="3"
+                max="86400"
+                value={settings.polling_interval || "30"}
+                onChange={(event) => setSetting("polling_interval", event.target.value)}
+              />
+            </Field>
           </div>
         </div>
       </Card>
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>新建分组默认选项</SectionHeader>
         <div className="max-w-lg space-y-3">
           <div className="max-w-xs">
-            <Input
-              label="默认代理地址（可选）"
-              placeholder="例如: 127.0.0.1:7890 或 http://host:port"
-              value={settings.group_default_proxy_url || ""}
-              onChange={(event) => setSetting("group_default_proxy_url", event.target.value)}
-            />
+            <Field label="默认代理地址（可选）">
+              <Input
+                placeholder="例如: 127.0.0.1:7890 或 http://host:port"
+                value={settings.group_default_proxy_url || ""}
+                onChange={(event) => setSetting("group_default_proxy_url", event.target.value)}
+              />
+            </Field>
           </div>
           <ToggleRow
             label="自动轮询组内邮箱"

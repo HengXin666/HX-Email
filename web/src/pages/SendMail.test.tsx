@@ -5,7 +5,9 @@ import { api } from "../api/client";
 import { SendMail } from "./SendMail";
 
 const refreshEmailsMock = vi.fn(async () => {});
-const toastMock = vi.fn();
+const { toastMock } = vi.hoisted(() => ({
+  toastMock: { success: vi.fn(), error: vi.fn() },
+}));
 
 vi.mock("../api/client", () => ({
   api: {
@@ -13,11 +15,7 @@ vi.mock("../api/client", () => ({
   },
 }));
 
-vi.mock("../components/ui/Toast", () => ({
-  useToast: () => ({
-    toast: toastMock,
-  }),
-}));
+vi.mock("sonner", () => ({ toast: toastMock }));
 
 vi.mock("../store/AppContext", () => ({
   useApp: () => ({
@@ -37,7 +35,8 @@ vi.mock("../store/AppContext", () => ({
 
 beforeEach(() => {
   refreshEmailsMock.mockClear();
-  toastMock.mockClear();
+  toastMock.success.mockClear();
+  toastMock.error.mockClear();
   vi.mocked(api.sendDebugEmail).mockReset();
 });
 
@@ -68,7 +67,7 @@ test("sends to selected sender when recipient is blank", async () => {
       body: "This is a debug email sent by HX-Email.",
     });
   });
-  expect(toastMock).toHaveBeenCalledWith("邮件已发送", "success");
+  expect(toastMock.success).toHaveBeenCalledWith("邮件已发送");
 });
 
 test("keeps recipient state and sends trimmed recipient", async () => {

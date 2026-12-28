@@ -1,8 +1,9 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Spin } from "@hx/ui/ui/spin";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { IconPlay, IconSquare } from "../../../components/icons";
-import { Button, Card } from "../../../components/ui/Primitives";
-import { Spinner } from "../../../components/ui/Spinner";
 import type { PatrolSnapshot } from "../../../types";
 import { formatRelativeTime } from "../../../utils/time";
 
@@ -106,7 +107,7 @@ export const GlobalRefreshCard: React.FC<GlobalRefreshCardProps> = ({ toast }) =
     progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : 0;
 
   return (
-    <Card className="p-5">
+    <Card className="block py-0 p-5">
       <div className="flex items-center justify-between">
         <div>
           <div className="text-sm text-gh-text">立即全局刷新凭证</div>
@@ -116,16 +117,17 @@ export const GlobalRefreshCard: React.FC<GlobalRefreshCardProps> = ({ toast }) =
         </div>
         <div className="flex items-center gap-2">
           {running ? (
-            <Button variant="danger" size="sm" onClick={() => void handleStop()}>
+            <Button variant="destructive" size="sm" onClick={() => void handleStop()}>
               <IconSquare size={13} /> 停止
             </Button>
           ) : (
             <Button
-              variant="primary"
+              disabled={starting}
+              variant="default"
               size="sm"
               onClick={() => void handleStart()}
-              loading={starting}
             >
+              {starting && <Spin size="sm" />}
               <IconPlay size={13} /> 立即刷新
             </Button>
           )}
@@ -135,7 +137,7 @@ export const GlobalRefreshCard: React.FC<GlobalRefreshCardProps> = ({ toast }) =
       {running && (
         <div className="mt-3 space-y-2">
           <div className="flex items-center gap-2 text-xs text-gh-text-secondary">
-            <Spinner size={14} />
+            <Spin size={14} />
             <span>
               {progress.mode_label || "全部"}刷新中：{progress.current}/{progress.total}（成功{" "}
               {progress.success}，失败 {progress.failed}）

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { api, subscribePatrol } from "../../api/client";
 import { IconPause, IconPlay, IconRefresh, IconSquare, IconX } from "../../components/icons";
-import { useToast } from "../../components/ui/Toast";
 import type { PatrolSnapshot, PatrolStreamEvent } from "../../types";
 import { formatRelativeTime } from "../../utils/time";
 
@@ -25,7 +25,6 @@ const STATUS_LABELS: Record<string, string> = {
  * (自动重连 + 服务端回放缓冲事件补全进度), 终态后订阅自动结束。
  */
 export const PatrolPanel: React.FC = () => {
-  const { toast } = useToast();
   const [snapshot, setSnapshot] = useState<PatrolSnapshot | null>(null);
   const [starting, setStarting] = useState(false);
   const [acting, setActing] = useState(false);
@@ -35,9 +34,9 @@ export const PatrolPanel: React.FC = () => {
     try {
       setSnapshot(await api.patrolStatus());
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     }
-  }, [toast]);
+  }, []);
 
   const handleStreamEvent = useCallback((event: PatrolStreamEvent): void => {
     if (event.type === "status") {
@@ -101,7 +100,7 @@ export const PatrolPanel: React.FC = () => {
         /* 重连逻辑在 subscribePatrol 内部 */
       });
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
       await refreshStatus();
     } finally {
       setStarting(false);
@@ -121,9 +120,9 @@ export const PatrolPanel: React.FC = () => {
             ? await api.patrolResume()
             : await api.patrolStop();
       setSnapshot(result.snapshot);
-      if (result.success) toast(successMessage, "success");
+      if (result.success) toast.success(successMessage);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setActing(false);
     }

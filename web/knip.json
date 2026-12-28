@@ -4,24 +4,16 @@
   "project": ["e2e/**/*.ts", "src/**/*.{ts,tsx}"],
   "ignoreFiles": [
     "src/api/endpoints/index.ts",
-    "src/components/ui/index.ts",
     "src/hooks/index.ts",
     "src/hooks/useAsync.ts",
     "src/hooks/useCopyToClipboard.ts",
     "src/types/index.ts",
     "src/utils/index.ts"
   ],
-  "ignoreDependencies": [
-    "@biomejs/biome",
-    "class-variance-authority",
-    "clsx",
-    "prettier",
-    "tailwind-merge"
-  ],
+  "ignoreDependencies": ["@biomejs/biome", "prettier", "tailwindcss"],
   "ignoreIssues": {
     "src/api/core.ts": ["exports"],
     "src/components/icons.tsx": ["exports"],
-    "src/components/ui/StateDisplay.tsx": ["exports"],
     "src/types.ts": ["types"],
     "src/types/email.ts": ["types"],
     "src/types/platform.ts": ["types"],

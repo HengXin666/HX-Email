@@ -1,5 +1,13 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
 import {
   IconEdit,
@@ -12,10 +20,10 @@ import {
   IconZap,
 } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { Badge, Button, Card, Input, Modal, Select } from "../components/ui/Primitives";
-import { useToast } from "../components/ui/Toast";
+import { OptionSelect } from "../components/OptionSelect";
 import { useApp } from "../store/AppContext";
 import type { BindingStatus, Platform, PlatformBinding, UsableEmail } from "../types";
+import { tint } from "../utils/tint";
 import { PlatformCreateModal } from "./impl/PlatformCreateModal";
 import { PlatformLogo } from "./impl/PlatformLogo";
 import { PlatformRecognitionModal } from "./impl/PlatformRecognitionModal";
@@ -33,7 +41,7 @@ export const Platforms: React.FC = () => {
     refreshEmails,
     refreshPlatforms,
   } = useApp();
-  const { toast } = useToast();
+
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [showRecognition, setShowRecognition] = useState(false);
@@ -108,11 +116,11 @@ export const Platforms: React.FC = () => {
     if (!editingId || !editName.trim()) return;
     try {
       await updatePlatform(editingId, editName.trim());
-      toast("平台已更新", "success");
+      toast.success("平台已更新");
       setEditingId(null);
       setEditName("");
     } catch (err: unknown) {
-      toast(err instanceof Error ? err.message : "平台更新失败", "error");
+      toast.error(err instanceof Error ? err.message : "平台更新失败");
     }
   };
 
@@ -120,10 +128,10 @@ export const Platforms: React.FC = () => {
     if (!confirm("确定删除该平台？")) return;
     try {
       await deletePlatform(id);
-      toast("平台已删除", "success");
+      toast.success("平台已删除");
       if (selectedPlatformId === id) setSelectedPlatformId(null);
     } catch (err: unknown) {
-      toast(err instanceof Error ? err.message : "平台删除失败", "error");
+      toast.error(err instanceof Error ? err.message : "平台删除失败");
     }
   };
 
@@ -155,10 +163,10 @@ export const Platforms: React.FC = () => {
         };
       });
       await Promise.all([refreshEmails(), refreshPlatforms()]);
-      toast("邮箱已添加到平台", "success");
+      toast.success("邮箱已添加到平台");
       setShowAddEmail(false);
     } catch (err: unknown) {
-      toast(err instanceof Error ? err.message : "添加邮箱失败", "error");
+      toast.error(err instanceof Error ? err.message : "添加邮箱失败");
     }
   };
 
@@ -169,10 +177,10 @@ export const Platforms: React.FC = () => {
         subtitle="管理平台目录、可用邮箱绑定关系和验证状态"
         actions={
           <>
-            <Button variant="secondary" onClick={() => setShowRecognition(true)}>
+            <Button variant="outline" onClick={() => setShowRecognition(true)}>
               <IconZap size={14} /> 智能识别
             </Button>
-            <Button variant="primary" onClick={() => setShowCreate(true)}>
+            <Button variant="default" onClick={() => setShowCreate(true)}>
               <IconPlus size={14} /> 新建平台
             </Button>
           </>
@@ -188,7 +196,7 @@ export const Platforms: React.FC = () => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="搜索平台..."
-                className="w-full bg-gh-canvas-inset border border-gh-border rounded-md pl-8 pr-3 py-1.5 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent"
+                className="w-full bg-gh-canvas-inset border border-gh-border rounded-md pl-8 pr-3 py-1.5 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
               />
               <IconSearch
                 size={14}
@@ -206,9 +214,9 @@ export const Platforms: React.FC = () => {
                   exit={{ opacity: 0 }}
                 >
                   <Card
-                    selected={selectedPlatformId === p.id}
+                    data-selected={selectedPlatformId === p.id || undefined}
                     onClick={() => setSelectedPlatformId(p.id)}
-                    className="p-3"
+                    className="block py-0 cursor-pointer hover:border-gh-text-muted data-[selected]:border-gh-accent data-[selected]:bg-gh-accent/5 p-3"
                   >
                     <div className="flex items-start gap-3">
                       <PlatformLogo name={p.name} />
@@ -284,7 +292,7 @@ export const Platforms: React.FC = () => {
                   <h3 className="text-sm font-semibold text-gh-text flex items-center gap-2">
                     <IconShield size={14} /> 绑定的邮箱
                   </h3>
-                  <Button size="sm" variant="secondary" onClick={() => setShowAddEmail(true)}>
+                  <Button size="sm" variant="outline" onClick={() => setShowAddEmail(true)}>
                     <IconPlus size={12} /> 添加邮箱
                   </Button>
                 </div>
@@ -317,7 +325,9 @@ export const Platforms: React.FC = () => {
                             </div>
                           )}
                         </div>
-                        <Badge color="#3fb950">已绑定</Badge>
+                        <Badge variant="outline" style={tint("#3fb950")}>
+                          已绑定
+                        </Badge>
                       </div>
                     ))
                   )}
@@ -352,41 +362,50 @@ export const Platforms: React.FC = () => {
       />
 
       {/* Edit */}
-      <Modal
+      <Dialog
         open={!!editingId}
-        onClose={() => {
-          setEditingId(null);
-          setEditName("");
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingId(null);
+            setEditName("");
+          }
         }}
-        title="编辑平台"
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setEditingId(null);
-                setEditName("");
-              }}
-            >
-              取消
-            </Button>
-            <Button variant="primary" onClick={handleUpdate}>
-              保存
-            </Button>
-          </>
-        }
       >
-        <div className="flex items-end gap-3">
-          <PlatformLogo name={editName} />
-          <div className="flex-1">
-            <Input
-              label="平台名称"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-            />
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>编辑平台</DialogTitle>
+          </DialogHeader>
+          <div className="flex items-end gap-3">
+            <PlatformLogo name={editName} />
+            <div className="flex-1">
+              <Field label="平台名称">
+                <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+              </Field>
+            </div>
           </div>
-        </div>
-      </Modal>
+          <DialogFooter>
+            {
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditingId(null);
+                    setEditName("");
+                  }}
+                >
+                  取消
+                </Button>
+                <Button variant="default" onClick={handleUpdate}>
+                  保存
+                </Button>
+              </>
+            }
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -449,68 +468,82 @@ const PlatformEmailModal: React.FC<{
   };
 
   return (
-    <Modal
+    <Dialog
       open={open}
-      onClose={onClose}
-      title="添加邮箱到平台"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            取消
-          </Button>
-          <Button variant="primary" onClick={handleSubmit} loading={loading} disabled={!canSubmit}>
-            添加
-          </Button>
-        </>
-      }
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="space-y-3">
-        {platform && (
-          <div className="flex items-center gap-2 rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-2">
-            <PlatformLogo name={platform.name} size="sm" />
-            <div className="text-sm font-medium text-gh-text truncate">{platform.name}</div>
-          </div>
-        )}
-        <Select
-          id="platform-existing-email"
-          label="已有邮箱"
-          value={usableEmailId}
-          onChange={(value) => setUsableEmailId(value ? Number(value) : "")}
-          options={[
-            { value: "", label: "不选择" },
-            ...emails.map((email) => ({ value: email.id, label: email.address })),
-          ]}
-        />
-        <Input
-          label="新邮箱地址"
-          type="email"
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          placeholder="owner+site@example.com"
-        />
-        <Input
-          label="备注名称"
-          value={label}
-          onChange={(event) => setLabel(event.target.value)}
-          placeholder="GitHub login"
-        />
-        <Select
-          id="platform-binding-status"
-          label="绑定状态"
-          value={status}
-          onChange={(value) => setStatus(value as BindingStatus)}
-          options={BINDING_STATUS_OPTIONS}
-        />
-        <div>
-          <label className="text-xs font-medium text-gh-text-muted block mb-1.5">绑定备注</label>
-          <textarea
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            rows={3}
-            className="w-full bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent resize-y"
+      <DialogContent
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+        aria-describedby={undefined}
+      >
+        <DialogHeader>
+          <DialogTitle>添加邮箱到平台</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          {platform && (
+            <div className="flex items-center gap-2 rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-2">
+              <PlatformLogo name={platform.name} size="sm" />
+              <div className="text-sm font-medium text-gh-text truncate">{platform.name}</div>
+            </div>
+          )}
+          <OptionSelect
+            id="platform-existing-email"
+            label="已有邮箱"
+            value={usableEmailId}
+            onChange={(value) => setUsableEmailId(value ? Number(value) : "")}
+            options={[
+              { value: "", label: "不选择" },
+              ...emails.map((email) => ({ value: email.id, label: email.address })),
+            ]}
           />
+          <Field label="新邮箱地址">
+            <Input
+              type="email"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              placeholder="owner+site@example.com"
+            />
+          </Field>
+          <Field label="备注名称">
+            <Input
+              value={label}
+              onChange={(event) => setLabel(event.target.value)}
+              placeholder="GitHub login"
+            />
+          </Field>
+          <OptionSelect
+            id="platform-binding-status"
+            label="绑定状态"
+            value={status}
+            onChange={(value) => setStatus(value as BindingStatus)}
+            options={BINDING_STATUS_OPTIONS}
+          />
+          <div>
+            <label className="text-xs font-medium text-gh-text-muted block mb-1.5">绑定备注</label>
+            <textarea
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              rows={3}
+              className="w-full bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent resize-y"
+            />
+          </div>
         </div>
-      </div>
-    </Modal>
+        <DialogFooter>
+          {
+            <>
+              <Button variant="ghost" onClick={onClose}>
+                取消
+              </Button>
+              <Button variant="default" onClick={handleSubmit} disabled={!canSubmit || loading}>
+                {loading && <Spin size="sm" />}
+                添加
+              </Button>
+            </>
+          }
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };

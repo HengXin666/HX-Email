@@ -1,8 +1,8 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-
-import { ToastProvider } from "../../components/ui/Toast";
 import type { PlatformRule, PlatformScanItem } from "../../types";
 import { PlatformRecognitionModal } from "./PlatformRecognitionModal";
 
@@ -63,9 +63,10 @@ const scanItem: PlatformScanItem = {
 
 function renderModal(): void {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <PlatformRecognitionModal open onClose={() => undefined} onAccepted={onAccepted} />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 }
 

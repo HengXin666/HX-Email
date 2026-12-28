@@ -1,3 +1,5 @@
+import { themeScript } from "@hx/ui/hooks/theme-script";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
 
@@ -10,7 +12,17 @@ const apiProxy = {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // 首屏前定亮暗, 防闪烁
+    {
+      name: "hx-theme-script",
+      transformIndexHtml: () => [
+        { tag: "script", children: themeScript, injectTo: "head-prepend" },
+      ],
+    },
+  ],
   server: {
     proxy: apiProxy,
   },

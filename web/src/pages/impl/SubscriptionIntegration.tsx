@@ -1,8 +1,11 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconCheck, IconCopy, IconKey, IconTrash } from "../../components/icons";
-import { Button, Card, Input } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
 import type { RouterApiKey, RouterSubscription } from "../../types/messaging";
 import { copyToClipboard } from "../../utils/clipboard";
 import { DEFAULT_SCOPES, KeyScopeEditor, ScopePicker } from "./RouterKeyScopes";
@@ -14,7 +17,6 @@ interface Props {
 }
 
 const CopyIcon: React.FC<{ text: string }> = ({ text }) => {
-  const { toast } = useToast();
   const [done, setDone] = useState(false);
   return (
     <button
@@ -23,7 +25,7 @@ const CopyIcon: React.FC<{ text: string }> = ({ text }) => {
       className="text-gh-text-muted hover:text-gh-text p-1"
       onClick={async () => {
         if (!(await copyToClipboard(text))) {
-          toast("复制失败，请手动复制", "error");
+          toast.error("复制失败，请手动复制");
           return;
         }
         setDone(true);
@@ -37,7 +39,6 @@ const CopyIcon: React.FC<{ text: string }> = ({ text }) => {
 
 /** Router API keys plus copy-paste snippets bound to the selected subscription. */
 export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecret = "" }) => {
-  const { toast } = useToast();
   const [keys, setKeys] = useState<RouterApiKey[]>([]);
   const [keyName, setKeyName] = useState("agent");
   const [scopes, setScopes] = useState<string[]>(DEFAULT_SCOPES);
@@ -49,9 +50,9 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       const data = await api.listRouterKeys();
       setKeys(data.keys.filter((key) => !key.revoked_at));
     } catch (error) {
-      toast(error instanceof Error ? error.message : "读取密钥失败", "error");
+      toast.error(error instanceof Error ? error.message : "读取密钥失败");
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     void loadKeys();
@@ -61,10 +62,10 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
     try {
       const created = await api.createRouterKey(keyName.trim() || "agent", scopes);
       setIssued(created.key);
-      toast("已创建，密钥只显示这一次", "success");
+      toast.success("已创建，密钥只显示这一次");
       await loadKeys();
     } catch (error) {
-      toast(error instanceof Error ? error.message : "创建失败", "error");
+      toast.error(error instanceof Error ? error.message : "创建失败");
     }
   };
 
@@ -73,7 +74,7 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       await api.updateRouterKeyScopes(id, next);
       await loadKeys();
     } catch (error) {
-      toast(error instanceof Error ? error.message : "修改权限失败", "error");
+      toast.error(error instanceof Error ? error.message : "修改权限失败");
     }
   };
 
@@ -82,7 +83,7 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       await api.revokeRouterKey(id);
       await loadKeys();
     } catch (error) {
-      toast(error instanceof Error ? error.message : "吊销失败", "error");
+      toast.error(error instanceof Error ? error.message : "吊销失败");
     }
   };
 
@@ -100,7 +101,7 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
   const current = snippets.find((item) => item.key === tab) ?? snippets[0];
 
   return (
-    <Card className="p-4 space-y-4">
+    <Card className="block py-0 p-4 space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-gh-text">快速对接</h3>
         <p className="text-xs text-gh-text-secondary mt-1">
@@ -110,19 +111,15 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       </div>
 
       <div className="flex items-end gap-2">
-        <Input
-          label="密钥名称"
-          value={keyName}
-          onChange={(event) => setKeyName(event.target.value)}
-          className="w-40"
-        />
-        <Button
-          variant="primary"
-          size="sm"
-          icon={<IconKey size={12} />}
-          onClick={createKey}
-          disabled={scopes.length === 0}
-        >
+        <Field label="密钥名称">
+          <Input
+            value={keyName}
+            onChange={(event) => setKeyName(event.target.value)}
+            className="w-40"
+          />
+        </Field>
+        <Button variant="default" size="sm" onClick={createKey} disabled={scopes.length === 0}>
+          {<IconKey size={12} />}
           新建路由密钥
         </Button>
       </div>

@@ -1,5 +1,12 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
 import {
   IconArchive,
@@ -13,8 +20,6 @@ import {
   IconRefresh,
 } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { Badge, Button, Card, Input, Modal } from "../components/ui/Primitives";
-import { useToast } from "../components/ui/Toast";
 import { useApp } from "../store/AppContext";
 import type { TempCode, TempMessage } from "../types";
 import { copyToClipboard } from "../utils/clipboard";
@@ -22,7 +27,7 @@ import { looksLikeHtml, sanitizeHtml } from "../utils/html";
 
 export const TempMail: React.FC = () => {
   const { emails, createTempMail, refreshEmails } = useApp();
-  const { toast } = useToast();
+
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [newLabel, setNewLabel] = useState("");
@@ -38,12 +43,12 @@ export const TempMail: React.FC = () => {
     setLoading(true);
     try {
       const e = await createTempMail(newLabel || "临时邮箱");
-      toast("临时邮箱已创建", "success");
+      toast.success("临时邮箱已创建");
       setNewLabel("");
       setShowCreate(false);
       setSelectedId(e.id);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
@@ -54,10 +59,10 @@ export const TempMail: React.FC = () => {
     try {
       await api.archiveTempMail(id);
       await refreshEmails();
-      toast("已归档", "success");
+      toast.success("已归档");
       if (selectedId === id) setSelectedId(null);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     }
   };
 
@@ -67,7 +72,7 @@ export const TempMail: React.FC = () => {
         title="临时邮箱"
         subtitle="基于 Cloudflare 的临时邮箱服务，用于快速注册"
         actions={
-          <Button variant="primary" onClick={() => setShowCreate(true)}>
+          <Button variant="default" onClick={() => setShowCreate(true)}>
             <IconPlus size={14} /> 创建临时邮箱
           </Button>
         }
@@ -90,9 +95,9 @@ export const TempMail: React.FC = () => {
                   animate={{ opacity: 1, y: 0 }}
                 >
                   <Card
-                    selected={selectedId === e.id}
+                    data-selected={selectedId === e.id || undefined}
                     onClick={() => setSelectedId(e.id)}
-                    className="p-3"
+                    className="block py-0 cursor-pointer hover:border-gh-text-muted data-[selected]:border-gh-accent data-[selected]:bg-gh-accent/5 p-3"
                   >
                     <div className="flex items-start gap-2.5">
                       <div className="w-9 h-9 rounded-lg bg-gh-orange/10 text-gh-orange flex items-center justify-center shrink-0">
@@ -148,34 +153,47 @@ export const TempMail: React.FC = () => {
         </div>
       </div>
 
-      <Modal
+      <Dialog
         open={showCreate}
-        onClose={() => setShowCreate(false)}
-        title="创建临时邮箱"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setShowCreate(false)}>
-              取消
-            </Button>
-            <Button variant="primary" onClick={handleCreate} loading={loading}>
-              创建
-            </Button>
-          </>
-        }
+        onOpenChange={(open) => {
+          if (!open) setShowCreate(false);
+        }}
       >
-        <div className="space-y-3">
-          <div className="px-3 py-2 rounded-md bg-gh-accent/10 border border-gh-accent/30 text-xs text-gh-accent">
-            <IconClock size={12} className="inline mr-1" />
-            邮箱地址将自动生成，也可指定自定义地址
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>创建临时邮箱</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="px-3 py-2 rounded-md bg-gh-accent/10 border border-gh-accent/30 text-xs text-gh-accent">
+              <IconClock size={12} className="inline mr-1" />
+              邮箱地址将自动生成，也可指定自定义地址
+            </div>
+            <Field label="备注名称">
+              <Input
+                value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)}
+                placeholder="例如：GitHub 注册用"
+              />
+            </Field>
           </div>
-          <Input
-            label="备注名称"
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-            placeholder="例如：GitHub 注册用"
-          />
-        </div>
-      </Modal>
+          <DialogFooter>
+            {
+              <>
+                <Button variant="ghost" onClick={() => setShowCreate(false)}>
+                  取消
+                </Button>
+                <Button disabled={loading} variant="default" onClick={handleCreate}>
+                  {loading && <Spin size="sm" />}
+                  创建
+                </Button>
+              </>
+            }
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -185,7 +203,6 @@ const TempDetail: React.FC<{ emailId: number; address: string; label: string }> 
   address,
   label,
 }) => {
-  const { toast } = useToast();
   const [messages, setMessages] = useState<TempMessage[]>([]);
   const [codes, setCodes] = useState<TempCode[]>([]);
   const [links, setLinks] = useState<Array<{ message_id: string; url: string }>>([]);
@@ -207,7 +224,7 @@ const TempDetail: React.FC<{ emailId: number; address: string; label: string }> 
       setCodes(c);
       setLinks(l);
     } catch (err: any) {
-      if (requestId === loadRequestRef.current) toast(err.message, "error");
+      if (requestId === loadRequestRef.current) toast.error(err.message);
     } finally {
       if (requestId === loadRequestRef.current) setLoading(false);
     }
@@ -226,11 +243,11 @@ const TempDetail: React.FC<{ emailId: number; address: string; label: string }> 
   const handleCopy = async () => {
     const copiedToClipboard = await copyToClipboard(address);
     if (!copiedToClipboard) {
-      toast("复制失败，请手动复制", "error");
+      toast.error("复制失败，请手动复制");
       return;
     }
     setCopied(true);
-    toast("已复制邮箱地址", "success");
+    toast.success("已复制邮箱地址");
     setTimeout(() => setCopied(false), 1500);
   };
 
@@ -247,7 +264,7 @@ const TempDetail: React.FC<{ emailId: number; address: string; label: string }> 
               <span className="text-sm font-mono text-gh-text-muted truncate">{address}</span>
               <button
                 onClick={handleCopy}
-                className="p-1 rounded text-gh-text-muted hover:text-gh-accent hover:bg-gh-accent/10 transition-colors"
+                className="p-1 rounded-sm text-gh-text-muted hover:text-gh-accent hover:bg-gh-accent/10 transition-colors"
               >
                 {copied ? (
                   <IconCheck size={13} className="text-gh-success" />
@@ -257,7 +274,8 @@ const TempDetail: React.FC<{ emailId: number; address: string; label: string }> 
               </button>
             </div>
           </div>
-          <Button variant="secondary" onClick={load} loading={loading}>
+          <Button disabled={loading} variant="outline" onClick={load}>
+            {loading && <Spin size="sm" />}
             <IconRefresh size={13} /> 刷新
           </Button>
         </div>
@@ -297,9 +315,8 @@ const TempDetail: React.FC<{ emailId: number; address: string; label: string }> 
                   key={c.message_id}
                   onClick={async () => {
                     const copiedToClipboard = await copyToClipboard(c.code);
-                    toast(
+                    toast[copiedToClipboard ? "success" : "error"](
                       copiedToClipboard ? "已复制" : "验证码复制失败，请手动复制",
-                      copiedToClipboard ? "success" : "error",
                     );
                   }}
                   className="px-4 py-3 rounded-lg border border-gh-border bg-gradient-to-br from-gh-success/5 to-gh-canvas-subtle hover:border-gh-success/50 transition-all text-left pulse-ring"
@@ -348,7 +365,7 @@ const TempDetail: React.FC<{ emailId: number; address: string; label: string }> 
                       )}
                     </div>
                     <div className="text-xs text-gh-text-muted truncate">{m.from_address}</div>
-                    <div className="mt-2 max-h-96 overflow-y-auto rounded bg-gh-canvas-inset p-3 text-sm text-gh-text-secondary break-words">
+                    <div className="mt-2 max-h-96 overflow-y-auto rounded-sm bg-gh-canvas-inset p-3 text-sm text-gh-text-secondary break-words">
                       {m.html ? (
                         <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(m.html) }} />
                       ) : looksLikeHtml(m.text) ? (

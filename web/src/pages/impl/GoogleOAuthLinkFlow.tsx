@@ -1,8 +1,9 @@
+import { Button } from "@hx/ui/ui/button";
+import { Spin } from "@hx/ui/ui/spin";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconAlertTriangle, IconCheck, IconLink, IconRefresh } from "../../components/icons";
-import { Button } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
 import type { GoogleOAuthFlowStatus, GoogleOAuthPrepareResult } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
 
@@ -30,7 +31,6 @@ export function GoogleOAuthLinkFlow({
   configReady,
   actionLabel = "生成授权链接",
 }: GoogleOAuthLinkFlowProps) {
-  const { toast } = useToast();
   const [prepared, setPrepared] = useState<GoogleOAuthPrepareResult | null>(null);
   const [status, setStatus] = useState<GoogleOAuthFlowStatus | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -57,20 +57,20 @@ export function GoogleOAuthLinkFlow({
         if (current.status === "done") {
           stopPolling();
           setCompletedEmail(current.email);
-          toast(`${current.email} 授权成功，凭证已保存`, "success");
+          toast.success(`${current.email} 授权成功，凭证已保存`);
           await onAuthorized(current.email);
         } else if (current.status === "error" || current.status === "missing") {
           stopPolling();
-          toast(current.error || "授权失败，请重新生成链接", "error");
+          toast.error(current.error || "授权失败，请重新生成链接");
         }
       } catch (error: unknown) {
         stopPolling();
-        toast(error instanceof Error ? error.message : "查询授权状态失败", "error");
+        toast.error(error instanceof Error ? error.message : "查询授权状态失败");
       } finally {
         setIsChecking(false);
       }
     },
-    [onAuthorized, stopPolling, toast],
+    [onAuthorized, stopPolling],
   );
 
   const startPolling = useCallback(
@@ -81,13 +81,13 @@ export function GoogleOAuthLinkFlow({
         attemptsRef.current += 1;
         if (attemptsRef.current > POLL_MAX_ATTEMPTS) {
           stopPolling();
-          toast("授权等待超时，请重新生成链接", "error");
+          toast.error("授权等待超时，请重新生成链接");
           return;
         }
         void checkStatus(state);
       }, POLL_INTERVAL_MS);
     },
-    [checkStatus, stopPolling, toast],
+    [checkStatus, stopPolling],
   );
 
   const handleGenerate = async (): Promise<void> => {
@@ -97,10 +97,10 @@ export function GoogleOAuthLinkFlow({
       setPrepared(result);
       setStatus({ status: "pending", email: "", error: "" });
       setCompletedEmail("");
-      toast("授权链接已生成，请复制后在需要授权的浏览器中打开", "success");
+      toast.success("授权链接已生成，请复制后在需要授权的浏览器中打开");
       startPolling(result.state);
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "生成授权链接失败", "error");
+      toast.error(error instanceof Error ? error.message : "生成授权链接失败");
     } finally {
       setIsGenerating(false);
     }
@@ -125,12 +125,12 @@ export function GoogleOAuthLinkFlow({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          variant="primary"
+          variant="default"
           size="sm"
           onClick={handleGenerate}
-          loading={isGenerating}
-          disabled={!configReady}
+          disabled={!configReady || isGenerating}
         >
+          {isGenerating && <Spin size="sm" />}
           {actionLabel}
         </Button>
         {!configReady && (
@@ -159,9 +159,9 @@ export function GoogleOAuthLinkFlow({
               type="button"
               onClick={() => {
                 void copyToClipboard(prepared.authorization_url);
-                toast("授权链接已复制", "success");
+                toast.success("授权链接已复制");
               }}
-              className="shrink-0 rounded px-2 py-1 text-[11px] font-medium text-gh-accent hover:bg-gh-accent/10 transition-colors"
+              className="shrink-0 rounded-sm px-2 py-1 text-[11px] font-medium text-gh-accent hover:bg-gh-accent/10 transition-colors"
             >
               复制链接
             </button>
@@ -169,7 +169,7 @@ export function GoogleOAuthLinkFlow({
               href={prepared.authorization_url}
               target="_blank"
               rel="noreferrer"
-              className="shrink-0 rounded px-2 py-1 text-[11px] font-medium text-gh-text-secondary hover:bg-gh-border/30 transition-colors"
+              className="shrink-0 rounded-sm px-2 py-1 text-[11px] font-medium text-gh-text-secondary hover:bg-gh-border/30 transition-colors"
             >
               新标签页打开
             </a>
@@ -191,7 +191,8 @@ export function GoogleOAuthLinkFlow({
                   ? "授权失败，请重新生成链接"
                   : "等待授权完成…（每 3 秒自动检测）"}
               </span>
-              <Button variant="ghost" size="sm" onClick={handleCheckNow} loading={isChecking}>
+              <Button disabled={isChecking} variant="ghost" size="sm" onClick={handleCheckNow}>
+                {isChecking && <Spin size="sm" />}
                 <IconRefresh size={12} className="mr-1 inline-block" />
                 我已完成授权
               </Button>

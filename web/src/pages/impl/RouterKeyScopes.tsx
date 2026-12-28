@@ -1,5 +1,5 @@
+import { Button } from "@hx/ui/ui/button";
 import React, { useState } from "react";
-import { Button } from "../../components/ui/Primitives";
 
 /** Scopes a router key can hold; order and wording follow docs/messaging-router.md 8.3. */
 const ROUTER_SCOPES: { value: string; label: string }[] = [
@@ -85,7 +85,7 @@ export function KeyScopeEditor({ keyId, scopes, onSave }: EditorProps): React.Re
       <span className="flex gap-2">
         <Button
           size="sm"
-          variant="primary"
+          variant="default"
           disabled={draft.length === 0}
           onClick={async () => {
             await onSave(keyId, draft);
@@ -94,7 +94,7 @@ export function KeyScopeEditor({ keyId, scopes, onSave }: EditorProps): React.Re
         >
           保存权限
         </Button>
-        <Button size="sm" onClick={() => setEditing(false)}>
+        <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
           取消
         </Button>
       </span>

@@ -1,7 +1,8 @@
+import { Badge } from "@hx/ui/ui/badge";
 import React from "react";
-import { Badge } from "../../components/ui/Primitives";
 import type { EmailAccount, UsableEmail } from "../../types";
 import { formatRelativeTime } from "../../utils/time";
+import { tint } from "../../utils/tint";
 
 interface OverviewEmailListProps {
   emails: UsableEmail[];
@@ -73,11 +74,16 @@ export const OverviewEmailList: React.FC<OverviewEmailListProps> = ({
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:justify-end sm:max-w-[260px]">
-                  <Badge color={email.kind === "temp" ? "#f0883e" : "#58a6ff"}>
+                  <Badge
+                    variant="outline"
+                    style={tint(email.kind === "temp" ? "#f0883e" : "#58a6ff")}
+                  >
                     {getEmailKindLabel(email.kind)}
                   </Badge>
                   {email.group?.name && (
-                    <Badge color={email.group.color ?? "#6e7681"}>{email.group.name}</Badge>
+                    <Badge variant="outline" style={tint(email.group.color ?? "#6e7681")}>
+                      {email.group.name}
+                    </Badge>
                   )}
                   <span className="text-xs text-gh-text-secondary whitespace-nowrap">
                     {bindingCount} 绑定

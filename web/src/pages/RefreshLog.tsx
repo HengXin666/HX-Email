@@ -1,5 +1,13 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
+import { Empty, EmptyDescription, EmptyMedia } from "@hx/ui/ui/empty";
+import { PaginationBar } from "@hx/ui/ui/pagination";
+import { Spin } from "@hx/ui/ui/spin";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
 import {
   IconActivity,
@@ -12,16 +20,24 @@ import {
   IconX,
 } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { Pagination } from "../components/ui/Pagination";
-import { Badge, Button, Modal } from "../components/ui/Primitives";
-import { StatCard } from "../components/ui/StatCard";
-import { EmptyState, LoadingState } from "../components/ui/StateDisplay";
-import { useToast } from "../components/ui/Toast";
 import { usePagination } from "../hooks/usePagination";
 import type { InvalidTokenCandidate, RefreshLog, RefreshStats } from "../types";
 import { formatRelativeTime } from "../utils/time";
+import { tint } from "../utils/tint";
 
 const PAGE_SIZE = 20;
+
+const STAT_ITEMS = [
+  { key: "total", label: "总刷新次数", icon: IconActivity, tone: "bg-brand-soft text-brand" },
+  { key: "success", label: "成功", icon: IconCheck, tone: "bg-success/10 text-success" },
+  { key: "failed", label: "失败", icon: IconX, tone: "bg-destructive/10 text-destructive" },
+  {
+    key: "pending",
+    label: "疑似失效 Token",
+    icon: IconAlertTriangle,
+    tone: "bg-warning/10 text-warning",
+  },
+] as const;
 
 const STATUS_COLORS: Record<string, string> = {
   success: "#3fb950",
@@ -42,7 +58,6 @@ const STATUS_ICONS: Record<string, React.FC<{ size?: number }>> = {
 };
 
 export const RefreshLogPage: React.FC = () => {
-  const { toast } = useToast();
   const [logs, setLogs] = useState<RefreshLog[]>([]);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<RefreshStats | null>(null);
@@ -66,11 +81,11 @@ export const RefreshLogPage: React.FC = () => {
       setTotal(logRes.total);
       setStats(statsRes);
     } catch (err: unknown) {
-      toast((err as { message?: string }).message || "加载失败", "error");
+      toast.error((err as { message?: string }).message || "加载失败");
     } finally {
       setLoading(false);
     }
-  }, [pagination.offset, toast]);
+  }, [pagination.offset]);
 
   useEffect(() => {
     loadLogs();
@@ -83,7 +98,7 @@ export const RefreshLogPage: React.FC = () => {
       const res = await api.getInvalidTokenCandidates(200, 0);
       setCandidates(res.candidates);
     } catch (err: unknown) {
-      toast((err as { message?: string }).message || "加载失败", "error");
+      toast.error((err as { message?: string }).message || "加载失败");
     } finally {
       setCandidatesLoading(false);
     }
@@ -100,7 +115,8 @@ export const RefreshLogPage: React.FC = () => {
         title="刷新日志"
         subtitle="Token 刷新历史记录"
         actions={
-          <Button variant="secondary" onClick={loadLogs} loading={loading}>
+          <Button disabled={loading} variant="outline" onClick={loadLogs}>
+            {loading && <Spin size="sm" />}
             <IconRefresh size={14} /> 刷新
           </Button>
         }
@@ -114,20 +130,17 @@ export const RefreshLogPage: React.FC = () => {
         >
           {/* Stats Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard
-              label="总刷新次数"
-              value={stats?.total ?? 0}
-              icon={IconActivity}
-              color="#58a6ff"
-            />
-            <StatCard label="成功" value={stats?.success ?? 0} icon={IconCheck} color="#3fb950" />
-            <StatCard label="失败" value={stats?.failed ?? 0} icon={IconX} color="#f85149" />
-            <StatCard
-              label="疑似失效 Token"
-              value={stats?.pending ?? 0}
-              icon={IconAlertTriangle}
-              color="#d29922"
-            />
+            {STAT_ITEMS.map(({ key, label, icon: Icon, tone }) => (
+              <Card key={key} className="flex-row items-start justify-between gap-3 p-4">
+                <div>
+                  <div className="mb-1 text-xs text-muted-foreground">{label}</div>
+                  <div className="text-2xl font-bold tabular-nums">{stats?.[key] ?? 0}</div>
+                </div>
+                <span className={`flex size-9 items-center justify-center rounded-lg ${tone}`}>
+                  <Icon size={18} />
+                </span>
+              </Card>
+            ))}
           </div>
 
           {/* Filter Bar */}
@@ -142,7 +155,7 @@ export const RefreshLogPage: React.FC = () => {
                   }}
                   className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
                     statusFilter === f
-                      ? "bg-gh-canvas-inset text-gh-text shadow-sm"
+                      ? "bg-gh-canvas-inset text-gh-text shadow-xs"
                       : "text-gh-text-muted hover:text-gh-text"
                   }`}
                 >
@@ -150,7 +163,7 @@ export const RefreshLogPage: React.FC = () => {
                 </button>
               ))}
             </div>
-            <Button variant="secondary" onClick={handleLoadCandidates}>
+            <Button variant="outline" onClick={handleLoadCandidates}>
               <IconAlertTriangle size={14} /> 查看失效 Token
             </Button>
           </div>
@@ -168,9 +181,16 @@ export const RefreshLogPage: React.FC = () => {
             <div className="divide-y divide-gh-border/50">
               <AnimatePresence mode="wait">
                 {loading ? (
-                  <LoadingState />
+                  <Empty size="compact" aria-busy="true">
+                    <EmptyMedia>
+                      <Spin size="md" />
+                    </EmptyMedia>
+                    <EmptyDescription>加载中...</EmptyDescription>
+                  </Empty>
                 ) : filteredLogs.length === 0 ? (
-                  <EmptyState message="暂无刷新记录" />
+                  <Empty size="compact">
+                    <EmptyDescription>暂无刷新记录</EmptyDescription>
+                  </Empty>
                 ) : (
                   filteredLogs.map((log, i) => {
                     const StatusIcon = STATUS_ICONS[log.status] || IconClock;
@@ -200,7 +220,7 @@ export const RefreshLogPage: React.FC = () => {
                           </span>
                         </div>
                         <div className="w-20 shrink-0 flex justify-center">
-                          <Badge color={color}>
+                          <Badge variant="outline" style={tint(color)}>
                             <StatusIcon size={10} />
                             <span>{STATUS_LABELS[log.status] || log.status}</span>
                           </Badge>
@@ -224,93 +244,121 @@ export const RefreshLogPage: React.FC = () => {
             </div>
           </div>
 
-          <Pagination
-            currentPage={pagination.page}
-            totalPages={pagination.totalPages}
-            hasPrev={pagination.hasPrev}
-            hasNext={pagination.hasNext}
-            onPrev={pagination.goPrev}
-            onNext={pagination.goNext}
-          />
+          {pagination.totalPages > 1 && (
+            <PaginationBar
+              page={pagination.page}
+              total={pagination.totalPages}
+              pageSize={1}
+              onPageChange={pagination.goTo}
+            />
+          )}
         </motion.div>
       </div>
 
       {/* Error Detail Modal */}
-      <Modal open={!!selectedLog} onClose={() => setSelectedLog(null)} title="刷新失败详情">
-        {selectedLog && (
-          <div className="space-y-3">
-            <div className="rounded-md border border-gh-border bg-gh-canvas-inset p-3">
-              <div className="text-xs text-gh-text-secondary mb-1">邮箱地址</div>
-              <div className="text-sm font-mono text-gh-text">{selectedLog.email}</div>
-            </div>
-            <div className="rounded-md border border-gh-border bg-gh-canvas-inset p-3">
-              <div className="text-xs text-gh-text-secondary mb-1">失败原因</div>
-              <div className="text-sm text-gh-text">{selectedLog.message || "未知错误"}</div>
-            </div>
-            {selectedLog.error_detail && (
-              <div className="rounded-md border border-gh-danger/30 bg-gh-danger/5 p-3">
-                <div className="text-xs text-gh-danger mb-1 font-medium flex items-center gap-1">
-                  <IconAlertTriangle size={12} /> 错误详情
-                </div>
-                <pre className="text-xs text-gh-danger whitespace-pre-wrap break-all font-mono">
-                  {selectedLog.error_detail}
-                </pre>
+      <Dialog
+        open={!!selectedLog}
+        onOpenChange={(open) => {
+          if (!open) setSelectedLog(null);
+        }}
+      >
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>刷新失败详情</DialogTitle>
+          </DialogHeader>
+          {selectedLog && (
+            <div className="space-y-3">
+              <div className="rounded-md border border-gh-border bg-gh-canvas-inset p-3">
+                <div className="text-xs text-gh-text-secondary mb-1">邮箱地址</div>
+                <div className="text-sm font-mono text-gh-text">{selectedLog.email}</div>
               </div>
-            )}
-            <div className="flex items-center gap-4 text-xs text-gh-text-secondary">
-              <span>开始: {formatRelativeTime(selectedLog.started_at)}</span>
-              <span>结束: {formatRelativeTime(selectedLog.completed_at)}</span>
+              <div className="rounded-md border border-gh-border bg-gh-canvas-inset p-3">
+                <div className="text-xs text-gh-text-secondary mb-1">失败原因</div>
+                <div className="text-sm text-gh-text">{selectedLog.message || "未知错误"}</div>
+              </div>
+              {selectedLog.error_detail && (
+                <div className="rounded-md border border-gh-danger/30 bg-gh-danger/5 p-3">
+                  <div className="text-xs text-gh-danger mb-1 font-medium flex items-center gap-1">
+                    <IconAlertTriangle size={12} /> 错误详情
+                  </div>
+                  <pre className="text-xs text-gh-danger whitespace-pre-wrap break-all font-mono">
+                    {selectedLog.error_detail}
+                  </pre>
+                </div>
+              )}
+              <div className="flex items-center gap-4 text-xs text-gh-text-secondary">
+                <span>开始: {formatRelativeTime(selectedLog.started_at)}</span>
+                <span>结束: {formatRelativeTime(selectedLog.completed_at)}</span>
+              </div>
             </div>
-          </div>
-        )}
-      </Modal>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Invalid Token Candidates Modal */}
-      <Modal
+      <Dialog
         open={showCandidates}
-        onClose={() => setShowCandidates(false)}
-        title="疑似失效 Token 账户"
-        size="lg"
+        onOpenChange={(open) => {
+          if (!open) setShowCandidates(false);
+        }}
       >
-        <div className="space-y-2">
-          {candidatesLoading ? (
-            <LoadingState />
-          ) : candidates.length === 0 ? (
-            <EmptyState message="暂无疑似失效 Token" />
-          ) : (
-            candidates.map((c, i) => (
-              <motion.div
-                key={c.account_id}
-                initial={{ opacity: 0, y: 5 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.03 }}
-                className="rounded-lg border border-gh-border bg-gh-canvas-inset p-3"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-md bg-gh-danger/10 text-gh-danger flex items-center justify-center shrink-0">
-                    <IconKey size={14} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gh-text font-mono">{c.email}</div>
-                    <div className="text-xs text-gh-text-secondary mt-0.5">
-                      Account ID: {c.account_id}
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>疑似失效 Token 账户</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            {candidatesLoading ? (
+              <Empty size="compact" aria-busy="true">
+                <EmptyMedia>
+                  <Spin size="md" />
+                </EmptyMedia>
+                <EmptyDescription>加载中...</EmptyDescription>
+              </Empty>
+            ) : candidates.length === 0 ? (
+              <Empty size="compact">
+                <EmptyDescription>暂无疑似失效 Token</EmptyDescription>
+              </Empty>
+            ) : (
+              candidates.map((c, i) => (
+                <motion.div
+                  key={c.account_id}
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}
+                  className="rounded-lg border border-gh-border bg-gh-canvas-inset p-3"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-md bg-gh-danger/10 text-gh-danger flex items-center justify-center shrink-0">
+                      <IconKey size={14} />
                     </div>
-                    {c.error_detail && (
-                      <pre className="mt-2 text-xs text-gh-danger whitespace-pre-wrap break-all font-mono bg-gh-danger/5 border border-gh-danger/20 rounded p-2">
-                        {c.error_detail}
-                      </pre>
-                    )}
-                    <div className="mt-1.5 text-xs text-gh-text-secondary flex items-center gap-1">
-                      <IconClock size={10} />
-                      最后失败: {formatRelativeTime(c.last_failed_at)}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-gh-text font-mono">{c.email}</div>
+                      <div className="text-xs text-gh-text-secondary mt-0.5">
+                        Account ID: {c.account_id}
+                      </div>
+                      {c.error_detail && (
+                        <pre className="mt-2 text-xs text-gh-danger whitespace-pre-wrap break-all font-mono bg-gh-danger/5 border border-gh-danger/20 rounded-sm p-2">
+                          {c.error_detail}
+                        </pre>
+                      )}
+                      <div className="mt-1.5 text-xs text-gh-text-secondary flex items-center gap-1">
+                        <IconClock size={10} />
+                        最后失败: {formatRelativeTime(c.last_failed_at)}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </motion.div>
-            ))
-          )}
-        </div>
-      </Modal>
+                </motion.div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

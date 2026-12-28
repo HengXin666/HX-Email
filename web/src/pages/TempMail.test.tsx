@@ -1,8 +1,8 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, test, vi } from "vitest";
-
-import { ToastProvider } from "../components/ui/Toast";
 import { TempMail } from "./TempMail";
 
 const tempMessages = vi.fn();
@@ -68,9 +68,10 @@ test("renders a Microsoft security code returned by the temp-mail API", async ()
 
   render(
     <MemoryRouter>
-      <ToastProvider>
+      <ThemeProvider>
         <TempMail />
-      </ToastProvider>
+        <Toaster />
+      </ThemeProvider>
     </MemoryRouter>,
   );
 
@@ -122,9 +123,10 @@ test("does not let an older refresh response replace a newer verification code",
 
   render(
     <MemoryRouter>
-      <ToastProvider>
+      <ThemeProvider>
         <TempMail />
-      </ToastProvider>
+        <Toaster />
+      </ThemeProvider>
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByText("Microsoft test"));

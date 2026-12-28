@@ -1,4 +1,11 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
 import {
   IconActivity,
@@ -11,8 +18,7 @@ import {
   IconRefresh,
 } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { Button, Card, Checkbox, Input, Select } from "../components/ui/Primitives";
-import { useToast } from "../components/ui/Toast";
+import { OptionSelect } from "../components/OptionSelect";
 import { useApp } from "../store/AppContext";
 import type {
   TokenConfig,
@@ -142,7 +148,7 @@ const InfoItem: React.FC<{ n: string; title: string; children: React.ReactNode }
 
 export const TokenTool: React.FC = () => {
   const { refreshAccounts, refreshEmails } = useApp();
-  const { toast } = useToast();
+
   const [activeTab, setActiveTabState] = useState<TokenToolTab>(() => getStoredTab());
   const [provider, setProviderState] = useState<TokenProvider>(() => getStoredProvider());
   const [config, setConfig] = useState<TokenConfig>(DEFAULT_CONFIG);
@@ -195,7 +201,7 @@ export const TokenTool: React.FC = () => {
         document.body.removeChild(textarea);
       }
     }
-    toast(`${label}已复制`, "success");
+    toast.success(`${label}已复制`);
   };
 
   useEffect(() => {
@@ -217,7 +223,7 @@ export const TokenTool: React.FC = () => {
       });
       setAccounts(remoteAccounts);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     }
   };
 
@@ -258,9 +264,9 @@ export const TokenTool: React.FC = () => {
         tenant: "consumers",
         mode: saved.mode === "imap" ? "imap" : "graph",
       });
-      toast("配置已保存", "success");
+      toast.success("配置已保存");
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(null);
     }
@@ -271,9 +277,9 @@ export const TokenTool: React.FC = () => {
     try {
       const result = await api.prepareTokenTool(config);
       setPrepared(result);
-      toast("授权链接已生成，请复制后打开", "success");
+      toast.success("授权链接已生成，请复制后打开");
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(null);
     }
@@ -284,9 +290,9 @@ export const TokenTool: React.FC = () => {
     try {
       const result = await api.exchangeTokenTool({ callback_url: callbackUrl });
       setTokens(result);
-      toast("refresh_token 已获取", "success");
+      toast.success("refresh_token 已获取");
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(null);
     }
@@ -304,9 +310,9 @@ export const TokenTool: React.FC = () => {
         refresh_token: tokens.refresh_token,
       });
       await Promise.all([refreshAccounts(), refreshEmails(), loadInitial()]);
-      toast(saveMode === "create" ? "Outlook 账号已创建" : "Token 已保存到账号", "success");
+      toast.success(saveMode === "create" ? "Outlook 账号已创建" : "Token 已保存到账号");
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(null);
     }
@@ -317,7 +323,7 @@ export const TokenTool: React.FC = () => {
       <GoogleTokenGuide />
     ) : (
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5">
-        <Card className="p-5">
+        <Card className="block py-0 p-5">
           <h2 className="text-sm font-semibold text-gh-text flex items-center gap-2 mb-4">
             <IconKey size={14} /> 使用流程
           </h2>
@@ -339,7 +345,7 @@ export const TokenTool: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="p-5">
+        <Card className="block py-0 p-5">
           <h2 className="text-sm font-semibold text-gh-text flex items-center gap-2 mb-4">
             <IconCheck size={14} /> 当前约束
           </h2>
@@ -357,7 +363,7 @@ export const TokenTool: React.FC = () => {
       <GoogleTokenWorkspace accounts={gmailAccounts} onChanged={handleGoogleChanged} />
     ) : (
       <div className="space-y-5">
-        <Card className="p-5">
+        <Card className="block py-0 p-5">
           <div className="flex items-center justify-between gap-3 mb-4">
             <h2 className="text-sm font-semibold text-gh-text flex items-center gap-2">
               <IconKey size={14} /> OAuth 配置
@@ -368,29 +374,33 @@ export const TokenTool: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <Input
-              label="Client ID"
-              value={config.client_id}
-              onChange={(e) => patchConfig("client_id", e.target.value)}
-            />
-            <Input
-              label="Redirect URI"
-              value={config.redirect_uri}
-              onChange={(e) => patchConfig("redirect_uri", e.target.value)}
-            />
-            <Input label="Tenant" value="consumers" readOnly />
+            <Field label="Client ID">
+              <Input
+                value={config.client_id}
+                onChange={(e) => patchConfig("client_id", e.target.value)}
+              />
+            </Field>
+            <Field label="Redirect URI">
+              <Input
+                value={config.redirect_uri}
+                onChange={(e) => patchConfig("redirect_uri", e.target.value)}
+              />
+            </Field>
+            <Field label="Tenant">
+              <Input value="consumers" readOnly />
+            </Field>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-gh-text-muted">Scope 预设</label>
               <div className="flex gap-2">
                 <Button
-                  variant={config.mode === "imap" ? "primary" : "secondary"}
+                  variant={config.mode === "imap" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setScopePreset("imap")}
                 >
                   IMAP
                 </Button>
                 <Button
-                  variant={config.mode === "graph" ? "primary" : "secondary"}
+                  variant={config.mode === "graph" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setScopePreset("graph")}
                 >
@@ -429,7 +439,7 @@ export const TokenTool: React.FC = () => {
                 placeholder="输入 scope，支持空格 / 逗号 / 分号分隔"
                 className="flex-1"
               />
-              <Button variant="secondary" onClick={addScope} disabled={!scopeEntry.trim()}>
+              <Button variant="outline" onClick={addScope} disabled={!scopeEntry.trim()}>
                 添加
               </Button>
             </div>
@@ -439,18 +449,20 @@ export const TokenTool: React.FC = () => {
             </div>
           </div>
 
-          <Checkbox
-            className="mt-3"
-            label="强制重新授权"
-            checked={config.prompt_consent}
-            onChange={(checked) => patchConfig("prompt_consent", checked)}
-          />
+          <Field orientation="horizontal" className="mt-3" label="强制重新授权">
+            <Checkbox
+              checked={config.prompt_consent}
+              onCheckedChange={(state) => patchConfig("prompt_consent", state === true)}
+            />
+          </Field>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={handleSaveConfig} loading={loading === "config"}>
+            <Button disabled={loading === "config"} variant="outline" onClick={handleSaveConfig}>
+              {loading === "config" && <Spin size="sm" />}
               保存配置
             </Button>
-            <Button variant="primary" onClick={handlePrepare} loading={loading === "prepare"}>
+            <Button disabled={loading === "prepare"} variant="default" onClick={handlePrepare}>
+              {loading === "prepare" && <Spin size="sm" />}
               生成授权链接
             </Button>
           </div>
@@ -462,7 +474,7 @@ export const TokenTool: React.FC = () => {
                   <IconLink size={14} /> 授权链接
                 </div>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   onClick={() => copyText(prepared.authorize_url, "授权链接")}
                 >
@@ -472,7 +484,7 @@ export const TokenTool: React.FC = () => {
               <input
                 value={prepared.authorize_url}
                 readOnly
-                className="w-full rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-2 text-xs text-gh-text font-mono focus:outline-none focus:border-gh-accent"
+                className="w-full rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-2 text-xs text-gh-text font-mono focus:outline-hidden focus:border-gh-accent"
               />
               <div className="mt-2 text-xs text-gh-text-secondary">
                 state: <span className="font-mono text-gh-text-muted">{prepared.state}</span>
@@ -481,37 +493,35 @@ export const TokenTool: React.FC = () => {
           )}
         </Card>
 
-        <Card className="p-5">
+        <Card className="block py-0 p-5">
           <h2 className="text-sm font-semibold text-gh-text mb-4">回调与保存</h2>
           <textarea
             value={callbackUrl}
             onChange={(e) => setCallbackUrl(e.target.value)}
-            className="w-full min-h-24 bg-gh-canvas-inset border border-gh-border rounded-lg px-3 py-2 text-sm text-gh-text font-mono focus:outline-none focus:border-gh-accent focus:ring-2 focus:ring-gh-accent/25"
+            className="w-full min-h-24 bg-gh-canvas-inset border border-gh-border rounded-lg px-3 py-2 text-sm text-gh-text font-mono focus:outline-hidden focus:border-gh-accent focus:ring-2 focus:ring-gh-accent/25"
             placeholder="粘贴 /token-tool/callback?code=...&state=... 的完整回调 URL"
           />
           <div className="mt-3">
-            <Button variant="secondary" onClick={handleExchange} loading={loading === "exchange"}>
+            <Button disabled={loading === "exchange"} variant="outline" onClick={handleExchange}>
+              {loading === "exchange" && <Spin size="sm" />}
               换取 refresh_token
             </Button>
           </div>
           {tokens && (
             <div className="mt-5 space-y-3 rounded-lg border border-gh-border bg-gh-canvas-inset p-4">
               <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
-                <Input
-                  label="Refresh Token"
-                  value={tokens.refresh_token}
-                  readOnly
-                  className="font-mono"
-                />
+                <Field label="Refresh Token">
+                  <Input value={tokens.refresh_token} readOnly className="font-mono" />
+                </Field>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => copyText(tokens.refresh_token, "Refresh Token")}
                 >
                   <IconCopy size={13} /> 复制
                 </Button>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-[180px_1fr_auto] gap-3 items-end">
-                <Select
+                <OptionSelect
                   label="写入方式"
                   value={saveMode}
                   onChange={(v) => setSaveMode(v as "update" | "create")}
@@ -521,7 +531,7 @@ export const TokenTool: React.FC = () => {
                   ]}
                 />
                 {saveMode === "update" ? (
-                  <Select
+                  <OptionSelect
                     label="Outlook 账号"
                     value={accountId}
                     onChange={setAccountId}
@@ -534,18 +544,16 @@ export const TokenTool: React.FC = () => {
                     ]}
                   />
                 ) : (
-                  <Input
-                    label="邮箱地址"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                  />
+                  <Field label="邮箱地址">
+                    <Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+                  </Field>
                 )}
                 <Button
-                  variant="primary"
+                  variant="default"
                   onClick={handleSaveToken}
-                  loading={loading === "save"}
-                  disabled={saveMode === "update" ? !accountId : !newEmail}
+                  disabled={(saveMode === "update" ? !accountId : !newEmail) || loading === "save"}
                 >
+                  {loading === "save" && <Spin size="sm" />}
                   保存 refresh_token
                 </Button>
               </div>
@@ -560,7 +568,7 @@ export const TokenTool: React.FC = () => {
       <GoogleTokenApiGuide />
     ) : (
       <div className="space-y-5">
-        <Card className="p-5">
+        <Card className="block py-0 p-5">
           <h2 className="text-sm font-semibold text-gh-text flex items-center gap-2 mb-4">
             <IconDatabase size={14} /> API 调用顺序
           </h2>
@@ -577,7 +585,7 @@ export const TokenTool: React.FC = () => {
           </div>
         </Card>
 
-        <Card className="p-5 space-y-4">
+        <Card className="block py-0 p-5 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-gh-text mb-2">1. 获取授权链接</h3>
             <CodeBlock>{`POST /api/v1/token-tool/prepare
@@ -606,7 +614,7 @@ Authorization: Bearer <token>
           </div>
         </Card>
 
-        <Card className="p-5 space-y-4">
+        <Card className="block py-0 p-5 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-gh-text mb-2">2. 通过回调 URL 换取 Token</h3>
             <CodeBlock>{`POST /api/v1/token-tool/exchange
@@ -634,7 +642,7 @@ Authorization: Bearer <token>
           </div>
         </Card>
 
-        <Card className="p-5 space-y-4">
+        <Card className="block py-0 p-5 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-gh-text mb-2">3. 添加账号或写入已有账号</h3>
             <CodeBlock>{`POST /api/v1/token-tool/save
@@ -681,8 +689,8 @@ Authorization: Bearer <token>
       />
       <div className="flex-1 overflow-auto">
         <div className="max-w-5xl mx-auto p-6 space-y-5">
-          <Card className="p-4">
-            <Select
+          <Card className="block py-0 p-4">
+            <OptionSelect
               label="OAuth 服务商"
               value={provider}
               onChange={(value) => setProvider(value as TokenProvider)}
@@ -703,7 +711,7 @@ Authorization: Bearer <token>
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex-1 min-w-44 rounded-lg px-3 py-2.5 text-left transition-all ${
                     active
-                      ? "bg-gh-accent/10 text-gh-accent border border-gh-accent/25 shadow-sm shadow-gh-accent/10"
+                      ? "bg-gh-accent/10 text-gh-accent border border-gh-accent/25 shadow-xs shadow-gh-accent/10"
                       : "text-gh-text-muted border border-transparent hover:text-gh-text hover:bg-gh-border/30"
                   }`}
                 >

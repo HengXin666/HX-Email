@@ -1,7 +1,8 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
-import { ToastProvider } from "../../components/ui/Toast";
 import type { MessagingInstance, RouterActionSpec } from "../../types/messaging";
 import { GithubOutboundSettings, parseDisabled, serializeDisabled } from "./GithubOutboundSettings";
 
@@ -30,9 +31,10 @@ function instance(config: Record<string, string>): MessagingInstance {
 
 function renderSettings(config: Record<string, string>): void {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <GithubOutboundSettings instance={instance(config)} />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 }
 

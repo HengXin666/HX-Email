@@ -1,14 +1,19 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
 import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconKey, IconRefresh, IconZap } from "../../components/icons";
-import { Badge, Button, Card, Input } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
 import type {
   RouterSubscription,
   RouterWebhookDelivery,
   RouterWebhookPing,
   RouterWebhookStatus,
 } from "../../types/messaging";
+import { tint } from "../../utils/tint";
 import { WEBHOOK_STATUS_LABEL } from "./subscription_snippets";
 
 interface Props {
@@ -31,7 +36,6 @@ const message = (error: unknown, fallback: string): string =>
 
 /** Webhook side of one subscription: target, test ping, secret rotation, delivery log. */
 export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChanged }) => {
-  const { toast } = useToast();
   const [url, setUrl] = useState(subscription.webhook?.url ?? "");
   const [deliveries, setDeliveries] = useState<RouterWebhookDelivery[]>([]);
   const [ping, setPing] = useState<RouterWebhookPing | null>(null);
@@ -41,9 +45,9 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
       const data = await api.listWebhookDeliveries(subscription.id);
       setDeliveries(data.deliveries);
     } catch (error) {
-      toast(message(error, "读取投递记录失败"), "error");
+      toast.error(message(error, "读取投递记录失败"));
     }
-  }, [subscription.id, toast]);
+  }, [subscription.id]);
 
   useEffect(() => {
     setUrl(subscription.webhook?.url ?? "");
@@ -54,10 +58,10 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
   const saveUrl = async () => {
     try {
       await api.updateSubscription(subscription.id, { webhook_url: url.trim() });
-      toast("已更新 Webhook 地址", "success");
+      toast.success("已更新 Webhook 地址");
       onChanged();
     } catch (error) {
-      toast(message(error, "更新失败"), "error");
+      toast.error(message(error, "更新失败"));
     }
   };
 
@@ -65,7 +69,7 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
     try {
       setPing(await api.pingWebhook(subscription.id));
     } catch (error) {
-      toast(message(error, "测试推送失败"), "error");
+      toast.error(message(error, "测试推送失败"));
     }
   };
 
@@ -73,35 +77,38 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
     try {
       const rotated = await api.rotateWebhookSecret(subscription.id);
       if (rotated.webhook_secret) onSecret(rotated.webhook_secret);
-      toast("已轮换密钥，旧密钥立即失效", "success");
+      toast.success("已轮换密钥，旧密钥立即失效");
     } catch (error) {
-      toast(message(error, "轮换失败"), "error");
+      toast.error(message(error, "轮换失败"));
     }
   };
 
   const redeliver = async (deliveryId: string) => {
     try {
       await api.redeliverWebhook(subscription.id, deliveryId);
-      toast(`已重新排队 ${deliveryId}`, "success");
+      toast.success(`已重新排队 ${deliveryId}`);
       await load();
     } catch (error) {
-      toast(message(error, "重投失败"), "error");
+      toast.error(message(error, "重投失败"));
     }
   };
 
   return (
-    <Card className="p-4 space-y-3">
+    <Card className="block py-0 p-4 space-y-3">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-semibold text-gh-text flex-1" data-testid="webhook-panel">
           Webhook 推送 · #{subscription.id}
         </h3>
-        <Button size="sm" variant="subtle" icon={<IconZap size={12} />} onClick={sendPing}>
+        <Button size="sm" variant="secondary" onClick={sendPing}>
+          {<IconZap size={12} />}
           测试推送
         </Button>
-        <Button size="sm" variant="ghost" icon={<IconKey size={12} />} onClick={rotate}>
+        <Button size="sm" variant="ghost" onClick={rotate}>
+          {<IconKey size={12} />}
           轮换密钥
         </Button>
-        <Button size="sm" variant="ghost" icon={<IconRefresh size={12} />} onClick={load}>
+        <Button size="sm" variant="ghost" onClick={load}>
+          {<IconRefresh size={12} />}
           刷新
         </Button>
       </div>
@@ -111,13 +118,12 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
       </p>
       <div className="flex items-end gap-2">
         <div className="flex-1">
-          <Input
-            label="Webhook 地址"
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-          />
+          <Field label="Webhook 地址">
+            <Input value={url} onChange={(event) => setUrl(event.target.value)} />
+          </Field>
         </div>
         <Button
+          variant="outline"
           size="sm"
           disabled={!url.trim() || url.trim() === subscription.webhook?.url}
           onClick={saveUrl}
@@ -127,7 +133,7 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
       </div>
       {ping && (
         <div className="text-xs" data-testid="webhook-ping">
-          <Badge color={ping.ok ? "#3fb950" : "#f85149"}>
+          <Badge variant="outline" style={tint(ping.ok ? "#3fb950" : "#f85149")}>
             {ping.ok ? "接收端正常" : "接收端异常"}
           </Badge>{" "}
           {ping.status_code ? `HTTP ${ping.status_code} · ${ping.elapsed_ms} ms` : ping.error}
@@ -140,7 +146,7 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
           {deliveries.map((item) => (
             <li key={item.delivery_id} className="py-1.5 flex items-center gap-2">
               <code className="font-mono text-gh-text">{item.delivery_id}</code>
-              <Badge color={STATUS_COLOR[item.status] ?? "#8b949e"}>
+              <Badge variant="outline" style={tint(STATUS_COLOR[item.status] ?? "#8b949e")}>
                 {WEBHOOK_STATUS_LABEL[item.status] ?? item.status}
               </Badge>
               <span className="text-gh-text-muted">
@@ -150,7 +156,7 @@ export const WebhookPanel: React.FC<Props> = ({ subscription, onSecret, onChange
                 {item.last_error}
               </span>
               {(item.status === "dead" || item.status === "failed") && (
-                <Button size="sm" variant="subtle" onClick={() => redeliver(item.delivery_id)}>
+                <Button size="sm" variant="secondary" onClick={() => redeliver(item.delivery_id)}>
                   重投
                 </Button>
               )}

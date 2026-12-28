@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { api } from "../api/client";
 import { Topbar } from "../components/layout";
-import { useToast } from "../components/ui/Toast";
 import { useApp } from "../store/AppContext";
 import type { ActivityStats, LatestMailMessage, PoolStats, VerificationStats } from "../types";
 import { OverviewWorkbench } from "./impl/OverviewWorkbench";
@@ -12,7 +12,7 @@ const LATEST_MAIL_REFRESH_MS = 30_000;
 export const Overview: React.FC = () => {
   const { overview, emails, groups, platforms, accounts, refreshOverview } = useApp();
   const navigate = useNavigate();
-  const { toast } = useToast();
+
   const [verificationStats, setVerificationStats] = useState<VerificationStats | null>(null);
   const [poolStats, setPoolStats] = useState<PoolStats | null>(null);
   const [activityStats, setActivityStats] = useState<ActivityStats | null>(null);
@@ -37,11 +37,11 @@ export const Overview: React.FC = () => {
       setActivityStats(activityResult);
       setLatestMessages(latestResult);
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "加载工作台统计失败", "error");
+      toast.error(error instanceof Error ? error.message : "加载工作台统计失败");
     } finally {
       setStatsLoading(false);
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     loadExtraStats();

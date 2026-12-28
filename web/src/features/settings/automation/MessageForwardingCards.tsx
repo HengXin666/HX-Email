@@ -1,8 +1,12 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import { useState } from "react";
 import { api } from "../../../api/client";
 import { IconBell, IconLink } from "../../../components/icons";
-import { Button, Card, Input } from "../../../components/ui/Primitives";
 import { SectionHeader, TestResult, ToggleRow } from "../SettingsControls";
 import type { SettingsTabProps, TestOutcome } from "../types";
 
@@ -68,7 +72,7 @@ export const MessageForwardingCards: React.FC<SettingsTabProps> = ({
 
   return (
     <>
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>Telegram 提醒</SectionHeader>
         <div className="max-w-lg space-y-3">
           <ToggleRow
@@ -79,36 +83,40 @@ export const MessageForwardingCards: React.FC<SettingsTabProps> = ({
               setSetting("telegram_notification_enabled", value ? "true" : "false")
             }
           />
-          <Input
-            label="Bot Token"
-            type="password"
-            value={settings.telegram_bot_token || ""}
-            onChange={(event) => setSetting("telegram_bot_token", event.target.value)}
-          />
-          <Input
-            label="Chat ID"
-            value={settings.telegram_chat_id || ""}
-            onChange={(event) => setSetting("telegram_chat_id", event.target.value)}
-          />
-          <Input
-            label="代理 URL (可选)"
-            value={settings.telegram_proxy_url || ""}
-            onChange={(event) => setSetting("telegram_proxy_url", event.target.value)}
-            placeholder="http://proxy:8080"
-          />
+          <Field label="Bot Token">
+            <Input
+              type="password"
+              value={settings.telegram_bot_token || ""}
+              onChange={(event) => setSetting("telegram_bot_token", event.target.value)}
+            />
+          </Field>
+          <Field label="Chat ID">
+            <Input
+              value={settings.telegram_chat_id || ""}
+              onChange={(event) => setSetting("telegram_chat_id", event.target.value)}
+            />
+          </Field>
+          <Field label="代理 URL (可选)">
+            <Input
+              value={settings.telegram_proxy_url || ""}
+              onChange={(event) => setSetting("telegram_proxy_url", event.target.value)}
+              placeholder="http://proxy:8080"
+            />
+          </Field>
           <Button
-            variant="secondary"
+            disabled={isTestingTelegram}
+            variant="outline"
             size="sm"
             onClick={handleTelegramTest}
-            loading={isTestingTelegram}
           >
+            {isTestingTelegram && <Spin size="sm" />}
             <IconBell size={13} /> 测试发送
           </Button>
           <TestResult result={telegramResult} />
         </div>
       </Card>
 
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>Webhook 回调</SectionHeader>
         <div className="max-w-lg space-y-3">
           <ToggleRow
@@ -119,25 +127,28 @@ export const MessageForwardingCards: React.FC<SettingsTabProps> = ({
               setSetting("webhook_notification_enabled", value ? "true" : "false")
             }
           />
-          <Input
-            label="Webhook URL"
-            type="url"
-            value={settings.webhook_notification_url || ""}
-            onChange={(event) => setSetting("webhook_notification_url", event.target.value)}
-            placeholder="https://hooks.example.com/new-mail"
-          />
-          <Input
-            label="Bearer Token (可选)"
-            type="password"
-            value={settings.webhook_notification_token || ""}
-            onChange={(event) => setSetting("webhook_notification_token", event.target.value)}
-          />
+          <Field label="Webhook URL">
+            <Input
+              type="url"
+              value={settings.webhook_notification_url || ""}
+              onChange={(event) => setSetting("webhook_notification_url", event.target.value)}
+              placeholder="https://hooks.example.com/new-mail"
+            />
+          </Field>
+          <Field label="Bearer Token (可选)">
+            <Input
+              type="password"
+              value={settings.webhook_notification_token || ""}
+              onChange={(event) => setSetting("webhook_notification_token", event.target.value)}
+            />
+          </Field>
           <Button
-            variant="secondary"
+            disabled={isTestingWebhook}
+            variant="outline"
             size="sm"
             onClick={handleWebhookTest}
-            loading={isTestingWebhook}
           >
+            {isTestingWebhook && <Spin size="sm" />}
             <IconLink size={13} /> 测试发送
           </Button>
           <TestResult result={webhookResult} />

@@ -53,7 +53,7 @@ export const BrandLayout: React.FC<BrandLayoutProps> = ({
 
   return (
     <div className="h-screen overflow-y-auto bg-gh-canvas text-gh-text antialiased">
-      <header className="sticky top-0 z-20 border-b border-gh-border-muted bg-gh-canvas-inset/80 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-gh-border-muted bg-gh-canvas-inset/80 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-[1080px] items-center justify-between gap-4 px-6">
           <Link
             to="/home"

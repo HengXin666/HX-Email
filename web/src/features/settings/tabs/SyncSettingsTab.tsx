@@ -1,3 +1,8 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import React, { useEffect, useState } from "react";
 import { api } from "../../../api/client";
 import {
@@ -7,7 +12,6 @@ import {
   IconServer,
   IconUpload,
 } from "../../../components/icons";
-import { Button, Card, Input } from "../../../components/ui/Primitives";
 import { SectionHeader, SettingsTabFrame } from "../SettingsControls";
 import type { SettingsTabProps } from "../types";
 
@@ -78,42 +82,46 @@ export const SyncSettingsTab: React.FC<SettingsTabProps> = ({ settings, setSetti
 
   return (
     <SettingsTabFrame tabKey="sync">
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>主从同步配置</SectionHeader>
         <div className="max-w-lg space-y-3">
           <p className="text-xs text-gh-text-secondary">
             主从同步用于上下游备份：从主实例拉取快照 +
             将本地变更推回主实例（双向收敛，两端只增不删）。 配置后需点击右上角「保存设置」生效。
           </p>
-          <Input
-            label="主实例地址"
-            value={settings.sync_url || ""}
-            onChange={(event) => setSetting("sync_url", event.target.value)}
-            placeholder="http://vps.example.com:8080"
-          />
-          <Input
-            label="同步 Token"
-            type="password"
-            value={settings.sync_token || ""}
-            onChange={(event) => setSetting("sync_token", event.target.value)}
-            placeholder="主实例管理员 token 或外部 API Key"
-          />
-          <Input
-            label="同步间隔 (秒)"
-            type="number"
-            min="0"
-            max="86400"
-            value={settings.sync_interval_seconds || "300"}
-            onChange={(event) => setSetting("sync_interval_seconds", event.target.value)}
-          />
-          <Input
-            label="全量同步间隔 (秒)"
-            type="number"
-            min="0"
-            max="2592000"
-            value={settings.sync_full_interval_seconds || "86400"}
-            onChange={(event) => setSetting("sync_full_interval_seconds", event.target.value)}
-          />
+          <Field label="主实例地址">
+            <Input
+              value={settings.sync_url || ""}
+              onChange={(event) => setSetting("sync_url", event.target.value)}
+              placeholder="http://vps.example.com:8080"
+            />
+          </Field>
+          <Field label="同步 Token">
+            <Input
+              type="password"
+              value={settings.sync_token || ""}
+              onChange={(event) => setSetting("sync_token", event.target.value)}
+              placeholder="主实例管理员 token 或外部 API Key"
+            />
+          </Field>
+          <Field label="同步间隔 (秒)">
+            <Input
+              type="number"
+              min="0"
+              max="86400"
+              value={settings.sync_interval_seconds || "300"}
+              onChange={(event) => setSetting("sync_interval_seconds", event.target.value)}
+            />
+          </Field>
+          <Field label="全量同步间隔 (秒)">
+            <Input
+              type="number"
+              min="0"
+              max="2592000"
+              value={settings.sync_full_interval_seconds || "86400"}
+              onChange={(event) => setSetting("sync_full_interval_seconds", event.target.value)}
+            />
+          </Field>
           <p className="text-xs text-gh-text-secondary">
             常规同步按变更日志增量传输（仅交换自上次以来的变更，不整库打包）；超过「全量同步
             间隔」才做一次全量快照作为基线纠偏，默认 24 小时。间隔为 0 表示仅启动时同步一次； Token
@@ -123,7 +131,7 @@ export const SyncSettingsTab: React.FC<SettingsTabProps> = ({ settings, setSetti
         </div>
       </Card>
 
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>同步状态</SectionHeader>
         <div className="max-w-md space-y-2">
           <StatusRow
@@ -141,11 +149,12 @@ export const SyncSettingsTab: React.FC<SettingsTabProps> = ({ settings, setSetti
             </div>
           )}
           <Button
-            variant="primary"
+            disabled={isSyncing}
+            variant="default"
             size="sm"
             onClick={() => void handleSyncNow()}
-            loading={isSyncing}
           >
+            {isSyncing && <Spin size="sm" />}
             <IconUpload size={13} /> 立即同步
           </Button>
         </div>

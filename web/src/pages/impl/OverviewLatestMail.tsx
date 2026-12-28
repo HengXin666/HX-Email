@@ -1,8 +1,9 @@
+import { Badge } from "@hx/ui/ui/badge";
 import React from "react";
 import { IconKey, IconMail } from "../../components/icons";
-import { Badge } from "../../components/ui/Primitives";
 import type { LatestMailMessage } from "../../types";
 import { formatRelativeTime } from "../../utils/time";
+import { tint } from "../../utils/tint";
 
 interface OverviewLatestMailProps {
   messages: LatestMailMessage[];
@@ -51,7 +52,7 @@ export const OverviewLatestMail: React.FC<OverviewLatestMailProps> = ({
                     {message.folder === "junk" && (
                       <span
                         title="该邮件来自垃圾邮件箱"
-                        className="inline-flex shrink-0 items-center rounded px-1 py-px text-[10px] font-medium bg-[#d29922]/15 text-[#d29922]"
+                        className="inline-flex shrink-0 items-center rounded-sm px-1 py-px text-[10px] font-medium bg-[#d29922]/15 text-[#d29922]"
                       >
                         垃圾邮件
                       </span>
@@ -70,7 +71,9 @@ export const OverviewLatestMail: React.FC<OverviewLatestMailProps> = ({
                       {message.address}
                     </span>
                     {message.group && (
-                      <Badge color={message.group.color || "#6e7681"}>{message.group.name}</Badge>
+                      <Badge variant="outline" style={tint(message.group.color || "#6e7681")}>
+                        {message.group.name}
+                      </Badge>
                     )}
                     <span className="ml-auto text-[11px] text-gh-text-muted whitespace-nowrap">
                       {formatRelativeTime(message.received_at)}

@@ -1,8 +1,13 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { api } from "../../../api/client";
 import { IconMail } from "../../../components/icons";
-import { Button, Card, Input, Select } from "../../../components/ui/Primitives";
+import { OptionSelect } from "../../../components/OptionSelect";
 import { SectionHeader, TestResult, ToggleRow } from "../SettingsControls";
 import type { SettingsTabProps, TestOutcome } from "../types";
 
@@ -94,7 +99,7 @@ export const EmailForwardingCard: React.FC<SettingsTabProps> = ({
   };
 
   return (
-    <Card className="p-5">
+    <Card className="block py-0 p-5">
       <SectionHeader>邮件转发</SectionHeader>
       <div className="max-w-lg space-y-3">
         <ToggleRow
@@ -103,7 +108,7 @@ export const EmailForwardingCard: React.FC<SettingsTabProps> = ({
           enabled={settings.email_notification_enabled === "true"}
           onChange={(value) => setSetting("email_notification_enabled", value ? "true" : "false")}
         />
-        <Select
+        <OptionSelect
           label="发件账号"
           value={selectedSenderAccountId}
           onChange={(value) => setSetting("email_notification_account_id", value)}
@@ -111,14 +116,14 @@ export const EmailForwardingCard: React.FC<SettingsTabProps> = ({
           placeholder={senderAccountOptions.length > 0 ? "选择平台内账号" : "暂无可用账号"}
           disabled={senderAccountOptions.length === 0}
         />
-        <Input
-          label="转发到"
-          type="email"
-          value={recipient}
-          onChange={(event) => setSetting("email_notification_recipient", event.target.value)}
-          placeholder="archive@example.com"
-          hint="也可以直接输入其他收件邮箱"
-        />
+        <Field label="转发到" description="也可以直接输入其他收件邮箱">
+          <Input
+            type="email"
+            value={recipient}
+            onChange={(event) => setSetting("email_notification_recipient", event.target.value)}
+            placeholder="archive@example.com"
+          />
+        </Field>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="SMTP 预设">
           <Button
             type="button"
@@ -146,37 +151,44 @@ export const EmailForwardingCard: React.FC<SettingsTabProps> = ({
           </Button>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_120px]">
-          <Input
+          <Field
             label="SMTP 主机"
-            value={settings.email_notification_smtp_host || ""}
-            onChange={(event) => setSetting("email_notification_smtp_host", event.target.value)}
-            placeholder="smtp.gmail.com"
-            hint={
+            description={
               senderAccountId
                 ? "内置服务商使用账号配置；自定义账号可用此处覆盖 SMTP"
                 : "未选择平台内账号时使用"
             }
-          />
-          <Input
-            label="端口"
-            type="number"
-            value={settings.email_notification_smtp_port || "587"}
-            onChange={(event) => setSetting("email_notification_smtp_port", event.target.value)}
-          />
+          >
+            <Input
+              value={settings.email_notification_smtp_host || ""}
+              onChange={(event) => setSetting("email_notification_smtp_host", event.target.value)}
+              placeholder="smtp.gmail.com"
+            />
+          </Field>
+          <Field label="端口">
+            <Input
+              type="number"
+              value={settings.email_notification_smtp_port || "587"}
+              onChange={(event) => setSetting("email_notification_smtp_port", event.target.value)}
+            />
+          </Field>
         </div>
-        <Input
-          label="SMTP 用户"
-          type="email"
-          value={settings.email_notification_smtp_user || ""}
-          onChange={(event) => setSetting("email_notification_smtp_user", event.target.value)}
-        />
-        <Input
-          label="SMTP 密码 / 授权码"
-          type="password"
-          value={settings.email_notification_smtp_password || ""}
-          onChange={(event) => setSetting("email_notification_smtp_password", event.target.value)}
-        />
-        <Button variant="secondary" size="sm" onClick={handleTest} loading={isTesting}>
+        <Field label="SMTP 用户">
+          <Input
+            type="email"
+            value={settings.email_notification_smtp_user || ""}
+            onChange={(event) => setSetting("email_notification_smtp_user", event.target.value)}
+          />
+        </Field>
+        <Field label="SMTP 密码 / 授权码">
+          <Input
+            type="password"
+            value={settings.email_notification_smtp_password || ""}
+            onChange={(event) => setSetting("email_notification_smtp_password", event.target.value)}
+          />
+        </Field>
+        <Button disabled={isTesting} variant="outline" size="sm" onClick={handleTest}>
+          {isTesting && <Spin size="sm" />}
           <IconMail size={13} /> 测试发送
         </Button>
         <TestResult result={testResult} />

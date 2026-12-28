@@ -1,3 +1,8 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import { useState } from "react";
 import { api } from "../../../api/client";
@@ -7,7 +12,6 @@ import {
   IconRefresh,
   IconTrash,
 } from "../../../components/icons";
-import { Button, Card, Input } from "../../../components/ui/Primitives";
 import {
   mergeSyncedExclusions,
   splitDomainsByExclusion,
@@ -107,7 +111,7 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
   };
 
   return (
-    <Card className="p-5">
+    <Card className="block py-0 p-5">
       <div className="mb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <SectionHeader>{label}</SectionHeader>
@@ -141,31 +145,35 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
         </Button>
       </div>
       <div className="max-w-lg space-y-3">
-        <Input
-          label="名称 (可选)"
-          value={upstream.name}
-          onChange={(event) => onChange({ name: event.target.value })}
-          placeholder="例如: 主 Worker"
-        />
-        <Input
-          label="Worker URL"
-          type="url"
-          value={upstream.base_url}
-          onChange={(event) => onChange({ base_url: event.target.value })}
-          placeholder="https://worker.example.workers.dev"
-        />
-        <Input
-          label="Admin Key"
-          type="password"
-          value={upstream.admin_key}
-          onChange={(event) => onChange({ admin_key: event.target.value })}
-        />
-        <Input
-          label="PASSWORDS (Custom Auth，可选)"
-          type="password"
-          value={upstream.custom_auth}
-          onChange={(event) => onChange({ custom_auth: event.target.value })}
-        />
+        <Field label="名称 (可选)">
+          <Input
+            value={upstream.name}
+            onChange={(event) => onChange({ name: event.target.value })}
+            placeholder="例如: 主 Worker"
+          />
+        </Field>
+        <Field label="Worker URL">
+          <Input
+            type="url"
+            value={upstream.base_url}
+            onChange={(event) => onChange({ base_url: event.target.value })}
+            placeholder="https://worker.example.workers.dev"
+          />
+        </Field>
+        <Field label="Admin Key">
+          <Input
+            type="password"
+            value={upstream.admin_key}
+            onChange={(event) => onChange({ admin_key: event.target.value })}
+          />
+        </Field>
+        <Field label="PASSWORDS (Custom Auth，可选)">
+          <Input
+            type="password"
+            value={upstream.custom_auth}
+            onChange={(event) => onChange({ custom_auth: event.target.value })}
+          />
+        </Field>
         {missingCredentials && (
           <div className="flex items-start gap-2 rounded-md border border-gh-warning/40 bg-gh-warning/10 px-3 py-2 text-xs text-gh-warning">
             <IconAlertTriangle size={14} className="mt-0.5 shrink-0" />
@@ -174,7 +182,8 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
             </span>
           </div>
         )}
-        <Button variant="secondary" onClick={handleSync} loading={isSyncing}>
+        <Button disabled={isSyncing} variant="outline" onClick={handleSync}>
+          {isSyncing && <Spin size="sm" />}
           <IconRefresh size={13} /> 同步并测试
         </Button>
         <TestResult result={syncResult} />
@@ -193,7 +202,7 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
             {available.map((domain) => (
               <div
                 key={domain}
-                className="flex min-w-0 items-center gap-1 rounded border border-gh-border bg-gh-canvas-inset py-0.5 pl-2.5 pr-1"
+                className="flex min-w-0 items-center gap-1 rounded-sm border border-gh-border bg-gh-canvas-inset py-0.5 pl-2.5 pr-1"
               >
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-gh-text">
                   {domain}
@@ -203,7 +212,7 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
                   aria-label={`删除域名 ${domain}`}
                   title="删除域名（不再参与轮换）"
                   onClick={() => handleRemoveDomain(domain)}
-                  className="shrink-0 rounded p-1 text-gh-text-muted transition-colors hover:bg-gh-danger/10 hover:text-gh-danger"
+                  className="shrink-0 rounded-sm p-1 text-gh-text-muted transition-colors hover:bg-gh-danger/10 hover:text-gh-danger"
                 >
                   <IconTrash size={12} />
                 </button>
@@ -220,7 +229,7 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
             {removedDomains.map((domain) => (
               <div
                 key={domain}
-                className="flex min-w-0 items-center gap-2 rounded border border-dashed border-gh-border bg-gh-canvas-inset py-1 pl-2.5 pr-1"
+                className="flex min-w-0 items-center gap-2 rounded-sm border border-dashed border-gh-border bg-gh-canvas-inset py-1 pl-2.5 pr-1"
               >
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-gh-text-secondary line-through">
                   {domain}

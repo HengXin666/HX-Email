@@ -1,6 +1,6 @@
+import { Card } from "@hx/ui/ui/card";
 import type React from "react";
 import { useState } from "react";
-import { Card } from "../../../components/ui/Primitives";
 import {
   isBrowserNotifyEnabled,
   setBrowserNotifyEnabled,
@@ -25,7 +25,7 @@ export const BrowserNotificationCard: React.FC<{ toast: Toast }> = ({ toast }) =
   };
 
   return (
-    <Card className="p-5">
+    <Card className="block py-0 p-5">
       <SectionHeader>浏览器通知</SectionHeader>
       <div className="max-w-lg">
         <ToggleRow

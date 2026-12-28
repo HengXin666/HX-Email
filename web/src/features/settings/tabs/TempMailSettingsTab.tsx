@@ -1,6 +1,8 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
 import type React from "react";
 import { IconAlertTriangle, IconPlus } from "../../../components/icons";
-import { Button, Card, Select } from "../../../components/ui/Primitives";
+import { OptionSelect } from "../../../components/OptionSelect";
 import {
   createUpstream,
   moveUpstream,
@@ -43,7 +45,7 @@ export const TempMailSettingsTab: React.FC<SettingsTabProps> = ({
   return (
     <SettingsTabFrame tabKey="tempmail">
       {upstreams.length === 0 && (
-        <Card className="p-5">
+        <Card className="block py-0 p-5">
           <div className="rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-8 text-center text-sm text-gh-text-secondary">
             尚未添加 CF Worker 上游
           </div>
@@ -66,19 +68,16 @@ export const TempMailSettingsTab: React.FC<SettingsTabProps> = ({
       ))}
 
       <div>
-        <Button
-          variant="secondary"
-          onClick={() => commit([...upstreams, createUpstream(upstreams)])}
-        >
+        <Button variant="outline" onClick={() => commit([...upstreams, createUpstream(upstreams)])}>
           <IconPlus size={13} /> 添加上游
         </Button>
       </div>
 
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>默认域名</SectionHeader>
         <div className="max-w-lg space-y-3">
           {domainOptions.length > 0 ? (
-            <Select
+            <OptionSelect
               label="默认域名"
               value={currentDefault || domainOptions[0]?.domain || ""}
               onChange={(value) => setSetting("cf_worker_default_domain", value)}

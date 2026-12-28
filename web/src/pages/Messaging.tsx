@@ -1,10 +1,16 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
+import { Empty, EmptyDescription, EmptyMedia } from "@hx/ui/ui/empty";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
 import { IconBell, IconLink, IconPlus, IconRefresh, IconTrash, IconZap } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { Badge, Button, Card, Input, Modal } from "../components/ui/Primitives";
-import { EmptyState, LoadingState } from "../components/ui/StateDisplay";
-import { useToast } from "../components/ui/Toast";
 import type {
   MessagingConversation,
   MessagingGroup,
@@ -13,6 +19,7 @@ import type {
   MessagingMessage,
   MessagingPluginInfo,
 } from "../types";
+import { tint } from "../utils/tint";
 import { GithubAppConnect } from "./impl/GithubAppConnect";
 import { GithubUserConnect } from "./impl/GithubUserConnect";
 
@@ -43,7 +50,6 @@ function statusLabel(status: string): string {
  * 决策记录: .agents/notes/implemented/feature/2026-11-09-github-cli-account.md
  */
 export const Messaging: React.FC = () => {
-  const { toast } = useToast();
   const [plugins, setPlugins] = useState<MessagingPluginInfo[]>([]);
   const [instances, setInstances] = useState<MessagingInstance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,35 +79,32 @@ export const Messaging: React.FC = () => {
       setPlugins(pluginList);
       setInstances(instanceList);
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "加载失败", "error");
+      toast.error(error instanceof Error ? error.message : "加载失败");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
-  const runProbe = useCallback(
-    async (instance: MessagingInstance) => {
-      setProbing(true);
-      setProbe(null);
-      try {
-        const result = await api.probeLogin(instance.id);
-        setProbe(result);
-        setEditWebuiUrl(result.webui_url);
-        setEditApiBaseUrl(result.api_base_url);
-        setEditProxyUrl(instance.config.proxy_url ?? "");
-        setEditMirror(instance.config.engine_mirror ?? "");
-      } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "检测 NapCat 失败", "error");
-      } finally {
-        setProbing(false);
-      }
-    },
-    [toast],
-  );
+  const runProbe = useCallback(async (instance: MessagingInstance) => {
+    setProbing(true);
+    setProbe(null);
+    try {
+      const result = await api.probeLogin(instance.id);
+      setProbe(result);
+      setEditWebuiUrl(result.webui_url);
+      setEditApiBaseUrl(result.api_base_url);
+      setEditProxyUrl(instance.config.proxy_url ?? "");
+      setEditMirror(instance.config.engine_mirror ?? "");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "检测 NapCat 失败");
+    } finally {
+      setProbing(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (loginInstance !== null) {
@@ -126,11 +129,11 @@ export const Messaging: React.FC = () => {
     try {
       await api.engineRefreshQr(loginInstance.id);
       await refreshQr(loginInstance);
-      toast("二维码已刷新", "success");
+      toast.success("二维码已刷新");
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "刷新二维码失败", "error");
+      toast.error(error instanceof Error ? error.message : "刷新二维码失败");
     }
-  }, [loginInstance, refreshQr, toast]);
+  }, [loginInstance, refreshQr]);
 
   useEffect(() => {
     if (loginInstance?.config.embedded_engine === "true" && probe?.api_reachable) {
@@ -155,29 +158,29 @@ export const Messaging: React.FC = () => {
     try {
       const result = await api.engineStart(loginInstance.id);
       setLoginInstance(result.instance);
-      toast("内置引擎已启动，正在获取二维码", "success");
+      toast.success("内置引擎已启动，正在获取二维码");
       await loadAll();
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "启动内置引擎失败", "error");
+      toast.error(error instanceof Error ? error.message : "启动内置引擎失败");
     } finally {
       setBusy(null);
     }
-  }, [loadAll, loginInstance, toast]);
+  }, [loadAll, loginInstance]);
 
   const handleEngineStopCard = useCallback(
     async (instance: MessagingInstance) => {
       setBusy(`engine-stop-${instance.id}`);
       try {
         await api.engineStop(instance.id);
-        toast("内置引擎已彻底关闭（容器已停止，不再占用内存）", "success");
+        toast.success("内置引擎已彻底关闭（容器已停止，不再占用内存）");
         await loadAll();
       } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "关闭内置引擎失败", "error");
+        toast.error(error instanceof Error ? error.message : "关闭内置引擎失败");
       } finally {
         setBusy(null);
       }
     },
-    [loadAll, toast],
+    [loadAll],
   );
 
   const handleEngineStop = useCallback(async () => {
@@ -185,15 +188,15 @@ export const Messaging: React.FC = () => {
     setBusy("engine-stop");
     try {
       await api.engineStop(loginInstance.id);
-      toast("内置引擎已彻底关闭（容器已停止，不再占用内存）", "success");
+      toast.success("内置引擎已彻底关闭（容器已停止，不再占用内存）");
       setLoginInstance(null);
       await loadAll();
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "关闭内置引擎失败", "error");
+      toast.error(error instanceof Error ? error.message : "关闭内置引擎失败");
     } finally {
       setBusy(null);
     }
-  }, [loadAll, loginInstance, toast]);
+  }, [loadAll, loginInstance]);
 
   // 不自动启动引擎（避免占用内存），仅保留手动「启动内置引擎」
 
@@ -210,14 +213,14 @@ export const Messaging: React.FC = () => {
       });
       setLoginInstance(updated);
       setShowAdvanced(false);
-      toast("配置已保存，正在重新检测", "success");
+      toast.success("配置已保存，正在重新检测");
       await loadAll();
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "保存配置失败", "error");
+      toast.error(error instanceof Error ? error.message : "保存配置失败");
     } finally {
       setBusy(null);
     }
-  }, [editApiBaseUrl, editProxyUrl, editSignUrl, editWebuiUrl, loadAll, loginInstance, toast]);
+  }, [editApiBaseUrl, editProxyUrl, editSignUrl, editWebuiUrl, loadAll, loginInstance]);
 
   const handleAddQQ = useCallback(async () => {
     setBusy("add");
@@ -230,32 +233,29 @@ export const Messaging: React.FC = () => {
       await loadAll();
       setSelectedId(instance.id);
       setLoginInstance(instance);
-      toast("实例已创建，请扫描二维码登录", "success");
+      toast.success("实例已创建，请扫描二维码登录");
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "添加失败", "error");
+      toast.error(error instanceof Error ? error.message : "添加失败");
     } finally {
       setBusy(null);
     }
-  }, [loadAll, toast]);
+  }, [loadAll]);
 
-  const openInstance = useCallback(
-    async (instance: MessagingInstance) => {
-      setSelectedId(instance.id);
-      setActiveChat(null);
-      setMessages([]);
-      try {
-        const [conversationList, groupList] = await Promise.all([
-          api.conversations(instance.id),
-          api.groups(instance.id),
-        ]);
-        setConversations(conversationList);
-        setGroups(groupList);
-      } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "加载会话失败", "error");
-      }
-    },
-    [toast],
-  );
+  const openInstance = useCallback(async (instance: MessagingInstance) => {
+    setSelectedId(instance.id);
+    setActiveChat(null);
+    setMessages([]);
+    try {
+      const [conversationList, groupList] = await Promise.all([
+        api.conversations(instance.id),
+        api.groups(instance.id),
+      ]);
+      setConversations(conversationList);
+      setGroups(groupList);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "加载会话失败");
+    }
+  }, []);
 
   const selectConversation = useCallback(
     async (conversation: MessagingConversation) => {
@@ -266,10 +266,10 @@ export const Messaging: React.FC = () => {
           await api.messages(selectedId, conversation.session ?? conversation.chat_id, 50),
         );
       } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "加载消息失败", "error");
+        toast.error(error instanceof Error ? error.message : "加载消息失败");
       }
     },
-    [selectedId, toast],
+    [selectedId],
   );
 
   const handleSend = useCallback(async () => {
@@ -284,26 +284,26 @@ export const Messaging: React.FC = () => {
       setSendText("");
       setMessages(await api.messages(selectedId, activeChat.session ?? activeChat.chat_id, 50));
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "发送失败", "error");
+      toast.error(error instanceof Error ? error.message : "发送失败");
     } finally {
       setBusy(null);
     }
-  }, [activeChat, selectedId, sendText, toast]);
+  }, [activeChat, selectedId, sendText]);
 
   const handleConnect = useCallback(
     async (instance: MessagingInstance) => {
       setBusy(`connect-${instance.id}`);
       try {
         await api.connect(instance.id);
-        toast("已连接", "success");
+        toast.success("已连接");
         await loadAll();
       } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "连接失败", "error");
+        toast.error(error instanceof Error ? error.message : "连接失败");
       } finally {
         setBusy(null);
       }
     },
-    [loadAll, toast],
+    [loadAll],
   );
 
   const handleDisconnect = useCallback(
@@ -311,15 +311,15 @@ export const Messaging: React.FC = () => {
       setBusy(`disconnect-${instance.id}`);
       try {
         await api.disconnect(instance.id);
-        toast("已断开", "success");
+        toast.success("已断开");
         await loadAll();
       } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "断开失败", "error");
+        toast.error(error instanceof Error ? error.message : "断开失败");
       } finally {
         setBusy(null);
       }
     },
-    [loadAll, toast],
+    [loadAll],
   );
 
   const handleLoginStatus = useCallback(async () => {
@@ -327,17 +327,17 @@ export const Messaging: React.FC = () => {
     try {
       const state = await api.getLoginStatus(loginInstance.id);
       if (state.logged_in) {
-        toast(`登录成功：${state.account_name || state.account_id}`, "success");
+        toast.success(`登录成功：${state.account_name || state.account_id}`);
         setLoginInstance(null);
         await loadAll();
         await openInstance(loginInstance);
       } else {
-        toast(state.message || "尚未登录，请先扫码", "error");
+        toast.error(state.message || "尚未登录，请先扫码");
       }
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "查询登录状态失败", "error");
+      toast.error(error instanceof Error ? error.message : "查询登录状态失败");
     }
-  }, [loadAll, loginInstance, openInstance, toast]);
+  }, [loadAll, loginInstance, openInstance]);
 
   const handleDelete = useCallback(
     async (instance: MessagingInstance) => {
@@ -350,13 +350,13 @@ export const Messaging: React.FC = () => {
           setGroups([]);
           setMessages([]);
         }
-        toast("已删除", "success");
+        toast.success("已删除");
         await loadAll();
       } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "删除失败", "error");
+        toast.error(error instanceof Error ? error.message : "删除失败");
       }
     },
-    [loadAll, selectedId, toast],
+    [loadAll, selectedId],
   );
 
   const handleGroupAction = useCallback(
@@ -371,12 +371,12 @@ export const Messaging: React.FC = () => {
           member_id: memberId,
           duration_seconds: action === "ban" ? 10 : 0,
         });
-        toast("操作成功", "success");
+        toast.success("操作成功");
       } catch (error: unknown) {
-        toast(error instanceof Error ? error.message : "操作失败", "error");
+        toast.error(error instanceof Error ? error.message : "操作失败");
       }
     },
-    [selectedId, toast],
+    [selectedId],
   );
 
   const selectedInstance = instances.find((item) => item.id === selectedId) ?? null;
@@ -387,31 +387,31 @@ export const Messaging: React.FC = () => {
         title="消息插件"
         subtitle="添加 QQ 机器人 → 扫码登录 → 直接收发消息、管理群"
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            loading={busy === "add"}
-            icon={<IconPlus size={14} />}
-            onClick={handleAddQQ}
-          >
+          <Button disabled={busy === "add"} variant="default" size="sm" onClick={handleAddQQ}>
+            {busy === "add" ? <Spin size="sm" /> : <IconPlus size={14} />}
             添加 QQ
           </Button>
         }
       />
 
       {loading ? (
-        <LoadingState message="加载消息插件..." />
+        <Empty size="compact" aria-busy="true">
+          <EmptyMedia>
+            <Spin size="md" />
+          </EmptyMedia>
+          <EmptyDescription>加载消息插件...</EmptyDescription>
+        </Empty>
       ) : (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {plugins.map((plugin) => (
-              <Card key={plugin.key} className="flex flex-col gap-2 p-4">
+              <Card key={plugin.key} className="block py-0 flex flex-col gap-2 p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm font-semibold text-gh-text">
                     <IconBell size={16} className="text-gh-accent" />
                     {plugin.display_name}
                   </div>
-                  <Badge color={plugin.available ? "#3fb950" : "#6e7681"}>
+                  <Badge variant="outline" style={tint(plugin.available ? "#3fb950" : "#6e7681")}>
                     {plugin.available ? "可用" : "规划中"}
                   </Badge>
                 </div>
@@ -431,21 +431,23 @@ export const Messaging: React.FC = () => {
           <GithubUserConnect />
           <h2 className="mt-6 mb-2 text-sm font-semibold text-gh-text">我的实例</h2>
           {instances.length === 0 ? (
-            <EmptyState message="还没有实例，点右上角「添加 QQ」即可开始" />
+            <Empty size="compact">
+              <EmptyDescription>还没有实例，点右上角「添加 QQ」即可开始</EmptyDescription>
+            </Empty>
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {instances.map((instance) => (
                 <Card
                   key={instance.id}
-                  selected={selectedId === instance.id}
+                  data-selected={selectedId === instance.id || undefined}
                   onClick={() => openInstance(instance)}
-                  className="p-4"
+                  className="block py-0 cursor-pointer hover:border-gh-text-muted data-[selected]:border-gh-accent data-[selected]:bg-gh-accent/5 p-4"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 text-sm font-semibold text-gh-text">
                         <span className="truncate">{instance.name}</span>
-                        <Badge color={statusColor(instance.status)}>
+                        <Badge variant="outline" style={tint(statusColor(instance.status))}>
                           {statusLabel(instance.status)}
                         </Badge>
                       </div>
@@ -464,28 +466,24 @@ export const Messaging: React.FC = () => {
                         </Button>
                       ) : (
                         <Button
+                          disabled={busy === `connect-${instance.id}`}
                           size="sm"
                           variant="ghost"
-                          loading={busy === `connect-${instance.id}`}
                           onClick={() => handleConnect(instance)}
                         >
+                          {busy === `connect-${instance.id}` && <Spin size="sm" />}
                           连接
                         </Button>
                       )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<IconLink size={14} />}
-                        onClick={() => setLoginInstance(instance)}
-                      >
+                      <Button size="sm" variant="ghost" onClick={() => setLoginInstance(instance)}>
+                        {<IconLink size={14} />}
                         扫码
                       </Button>
                       {instance.config.embedded_engine === "true" && (
                         <Button
+                          disabled={busy === `engine-stop-${instance.id}`}
                           size="sm"
-                          variant="danger"
-                          loading={busy === `engine-stop-${instance.id}`}
-                          icon={<IconZap size={14} />}
+                          variant="destructive"
                           title="彻底关闭内置引擎（停止容器，释放内存）"
                           onClick={() => {
                             if (loginInstance === null) {
@@ -494,15 +492,21 @@ export const Messaging: React.FC = () => {
                             void handleEngineStopCard(instance);
                           }}
                         >
+                          {busy === `engine-stop-${instance.id}` ? (
+                            <Spin size="sm" />
+                          ) : (
+                            <IconZap size={14} />
+                          )}
                           关
                         </Button>
                       )}
                       <Button
                         size="sm"
-                        variant="danger"
-                        icon={<IconTrash size={14} />}
+                        variant="destructive"
                         onClick={() => handleDelete(instance)}
-                      />
+                      >
+                        {<IconTrash size={14} />}
+                      </Button>
                     </div>
                   </div>
                 </Card>
@@ -512,11 +516,13 @@ export const Messaging: React.FC = () => {
 
           {selectedInstance && (
             <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <Card className="p-4">
+              <Card className="block py-0 p-4">
                 <h3 className="mb-2 text-sm font-semibold text-gh-text">会话</h3>
                 <div className="max-h-80 space-y-1 overflow-y-auto">
                   {conversations.length === 0 ? (
-                    <EmptyState message="无会话（需先扫码登录）" />
+                    <Empty size="compact">
+                      <EmptyDescription>无会话（需先扫码登录）</EmptyDescription>
+                    </Empty>
                   ) : (
                     conversations.map((conversation) => (
                       <button
@@ -532,7 +538,10 @@ export const Messaging: React.FC = () => {
                         <span className="truncate">
                           {conversation.name || conversation.chat_id}
                         </span>
-                        <Badge color={conversation.chat_type === "group" ? "#a371f7" : "#58a6ff"}>
+                        <Badge
+                          variant="outline"
+                          style={tint(conversation.chat_type === "group" ? "#a371f7" : "#58a6ff")}
+                        >
                           {conversation.chat_type === "group" ? "群" : "私聊"}
                         </Badge>
                       </button>
@@ -541,13 +550,15 @@ export const Messaging: React.FC = () => {
                 </div>
               </Card>
 
-              <Card className="flex flex-col p-4">
+              <Card className="block py-0 flex flex-col p-4">
                 <h3 className="mb-2 text-sm font-semibold text-gh-text">
                   {activeChat ? activeChat.name || activeChat.chat_id : "消息"}
                 </h3>
                 <div className="flex-1 space-y-2 overflow-y-auto">
                   {messages.length === 0 ? (
-                    <EmptyState message="选择会话查看消息" />
+                    <Empty size="compact">
+                      <EmptyDescription>选择会话查看消息</EmptyDescription>
+                    </Empty>
                   ) : (
                     messages.map((message) => (
                       <div
@@ -577,26 +588,28 @@ export const Messaging: React.FC = () => {
                         if (event.key === "Enter") handleSend();
                       }}
                       placeholder="输入消息，Enter 发送"
-                      className="flex-1 rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-1.5 text-sm text-gh-text placeholder-gh-text-secondary focus:border-gh-accent focus:outline-none"
+                      className="flex-1 rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-1.5 text-sm text-gh-text placeholder:text-gh-text-secondary focus:border-gh-accent focus:outline-hidden"
                     />
                     <Button
-                      variant="primary"
+                      disabled={busy === "send"}
+                      variant="default"
                       size="sm"
-                      loading={busy === "send"}
-                      icon={<IconZap size={14} />}
                       onClick={handleSend}
                     >
+                      {busy === "send" ? <Spin size="sm" /> : <IconZap size={14} />}
                       发送
                     </Button>
                   </div>
                 )}
               </Card>
 
-              <Card className="p-4">
+              <Card className="block py-0 p-4">
                 <h3 className="mb-2 text-sm font-semibold text-gh-text">群组管理</h3>
                 <div className="max-h-80 space-y-1 overflow-y-auto">
                   {groups.length === 0 ? (
-                    <EmptyState message="无群组" />
+                    <Empty size="compact">
+                      <EmptyDescription>无群组</EmptyDescription>
+                    </Empty>
                   ) : (
                     groups.map((group) => (
                       <div
@@ -636,35 +649,258 @@ export const Messaging: React.FC = () => {
       )}
 
       {loginInstance && (
-        <Modal
-          open
-          title="扫描二维码登录 QQ"
-          size="md"
-          onClose={() => setLoginInstance(null)}
-          footer={
-            loginInstance.config.embedded_engine === "true" ? (
+        <Dialog
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) setLoginInstance(null);
+          }}
+        >
+          <DialogContent
+            className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+            aria-describedby={undefined}
+          >
+            <DialogHeader>
+              <DialogTitle>扫描二维码登录 QQ</DialogTitle>
+            </DialogHeader>
+            {probing ? (
+              <Empty size="compact" aria-busy="true">
+                <EmptyMedia>
+                  <Spin size="md" />
+                </EmptyMedia>
+                <EmptyDescription>正在检测服务...</EmptyDescription>
+              </Empty>
+            ) : loginInstance.config.embedded_engine === "true" ? (
               probe?.api_reachable ? (
+                <div className="flex flex-col items-center gap-3">
+                  <p className="text-center text-xs text-gh-text-secondary">
+                    用手机 QQ 扫描下方二维码，登录后本实例即可开始收发消息
+                  </p>
+                  {qrUrl ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <img
+                        src={qrUrl}
+                        alt="QQ 登录二维码"
+                        className="h-72 w-72 rounded-lg border border-gh-border bg-white object-contain p-2"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleRefreshQr()}
+                      >
+                        <IconRefresh className="h-3.5 w-3.5" />
+                        刷新二维码
+                      </Button>
+                      <p className="text-center text-xs text-gh-text-secondary">
+                        二维码失效或无法扫码时，点击上方按钮刷新
+                      </p>
+                    </div>
+                  ) : (
+                    <Empty size="compact" aria-busy="true">
+                      <EmptyMedia>
+                        <Spin size="md" />
+                      </EmptyMedia>
+                      <EmptyDescription>正在获取二维码...</EmptyDescription>
+                    </Empty>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <div className="rounded-lg border border-gh-danger/40 bg-gh-danger/10 px-3 py-2 text-xs text-gh-danger">
+                    {busy === "engine-start"
+                      ? "正在下载并启动内置引擎（首次需联网下载，可能需几分钟）..."
+                      : (probe?.message ?? "内置引擎尚未启动")}
+                  </div>
+                  <ol className="list-decimal space-y-1 pl-4 text-xs text-gh-text-secondary">
+                    <li>系统会自动下载并运行 QQ 协议引擎（首次需联网，之后无需安装任何东西）</li>
+                    <li>安装完成后自动显示二维码，用手机 QQ 扫码即可</li>
+                    <li>
+                      如自动下载失败（网络无法访问 Docker Hub
+                      时），可在「高级设置」填写镜像加速源后重试
+                    </li>
+                  </ol>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvanced((value) => !value)}
+                    className="self-start text-xs text-gh-accent hover:underline"
+                  >
+                    {showAdvanced ? "收起高级设置" : "高级设置（修改引擎端口/地址）"}
+                  </button>
+                  {showAdvanced && (
+                    <div className="grid grid-cols-1 gap-2">
+                      <Field label="OneBot API 地址">
+                        <Input
+                          placeholder="http://127.0.0.1:3000"
+                          value={editApiBaseUrl}
+                          onChange={(event) => setEditApiBaseUrl(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="事件回调地址（可选）">
+                        <Input
+                          placeholder="http://127.0.0.1:8000/api/v1/messaging/events/qq"
+                          value={editWebuiUrl}
+                          onChange={(event) => setEditWebuiUrl(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="代理地址（留空则使用系统默认代理）">
+                        <Input
+                          placeholder="http://127.0.0.1:7890"
+                          value={editProxyUrl}
+                          onChange={(event) => setEditProxyUrl(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="签名服务器 sign_url（留空自动使用官方）">
+                        <Input
+                          placeholder="https://sign.lagrangecore.org/api/sign/46494"
+                          value={editSignUrl}
+                          onChange={(event) => setEditSignUrl(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="引擎镜像源（可选；Docker Hub 不可达时填加速源，如 docker.m.daocloud.io）">
+                        <Input
+                          placeholder="docker.m.daocloud.io"
+                          value={editMirror}
+                          onChange={(event) => setEditMirror(event.target.value)}
+                        />
+                      </Field>
+                      <Button
+                        disabled={busy === "save-config"}
+                        size="sm"
+                        variant="default"
+                        onClick={() => void handleSaveConfig()}
+                      >
+                        {busy === "save-config" && <Spin size="sm" />}
+                        保存并重新检测
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
+            ) : probe?.webui_reachable ? (
+              <div className="flex flex-col items-center gap-3">
+                <p className="text-center text-xs text-gh-text-secondary">
+                  用手机 QQ 扫描下方二维码，登录后本实例即可开始收发消息
+                </p>
+                <iframe
+                  title="NapCat 登录二维码"
+                  src={loginInstance.config.webui_url}
+                  className="h-80 w-full rounded-lg border border-gh-border bg-white"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div className="rounded-lg border border-gh-danger/40 bg-gh-danger/10 px-3 py-2 text-xs text-gh-danger">
+                  {probe?.message ?? "NapCat 服务不可达"}
+                </div>
+                <ol className="list-decimal space-y-1 pl-4 text-xs text-gh-text-secondary">
+                  <li>在本机或服务器启动 NapCat（默认 WebUI 6099 / API 3000）</li>
+                  <li>确认地址无误后点击「重新检测」</li>
+                  <li>若 NapCat 不在默认地址，展开「高级设置」修改</li>
+                </ol>
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((value) => !value)}
+                  className="self-start text-xs text-gh-accent hover:underline"
+                >
+                  {showAdvanced ? "收起高级设置" : "高级设置（修改 NapCat 地址）"}
+                </button>
+                {showAdvanced && (
+                  <div className="grid grid-cols-1 gap-2">
+                    <Field label="NapCat WebUI 地址（二维码）">
+                      <Input
+                        placeholder="http://127.0.0.1:6099/webui"
+                        value={editWebuiUrl}
+                        onChange={(event) => setEditWebuiUrl(event.target.value)}
+                      />
+                    </Field>
+                    <Field label="OneBot API 地址">
+                      <Input
+                        placeholder="http://127.0.0.1:3000"
+                        value={editApiBaseUrl}
+                        onChange={(event) => setEditApiBaseUrl(event.target.value)}
+                      />
+                    </Field>
+                    <Field label="签名服务器 sign_url（留空自动使用官方）">
+                      <Input
+                        placeholder="https://sign.lagrangecore.org/api/sign/46494"
+                        value={editSignUrl}
+                        onChange={(event) => setEditSignUrl(event.target.value)}
+                      />
+                    </Field>
+                    <Button
+                      disabled={busy === "save-config"}
+                      size="sm"
+                      variant="default"
+                      onClick={() => void handleSaveConfig()}
+                    >
+                      {busy === "save-config" && <Spin size="sm" />}
+                      保存并重新检测
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+            <DialogFooter>
+              {loginInstance.config.embedded_engine === "true" ? (
+                probe?.api_reachable ? (
+                  <>
+                    <Button size="sm" variant="ghost" onClick={() => setLoginInstance(null)}>
+                      关闭
+                    </Button>
+                    <Button
+                      disabled={busy === "login-status"}
+                      size="sm"
+                      variant="default"
+                      onClick={handleLoginStatus}
+                    >
+                      {busy === "login-status" ? <Spin size="sm" /> : <IconRefresh size={14} />}
+                      我已扫码，完成登录
+                    </Button>
+                    <Button
+                      disabled={busy === "engine-stop"}
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => void handleEngineStop()}
+                    >
+                      {busy === "engine-stop" ? <Spin size="sm" /> : <IconZap size={14} />}
+                      停止引擎
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button size="sm" variant="ghost" onClick={() => setLoginInstance(null)}>
+                      关闭
+                    </Button>
+                    <Button
+                      disabled={busy === "engine-start"}
+                      size="sm"
+                      variant="default"
+                      onClick={() => void handleEngineStart()}
+                    >
+                      {busy === "engine-start" ? <Spin size="sm" /> : <IconZap size={14} />}
+                      启动内置引擎
+                    </Button>
+                  </>
+                )
+              ) : probe?.webui_reachable ? (
                 <>
-                  <Button size="sm" variant="ghost" onClick={() => setLoginInstance(null)}>
-                    关闭
-                  </Button>
                   <Button
                     size="sm"
-                    variant="primary"
-                    loading={busy === "login-status"}
-                    icon={<IconRefresh size={14} />}
+                    variant="ghost"
+                    onClick={() =>
+                      window.open(loginInstance.config.webui_url, "_blank", "noopener,noreferrer")
+                    }
+                  >
+                    新窗口打开
+                  </Button>
+                  <Button
+                    disabled={busy === "login-status"}
+                    size="sm"
+                    variant="default"
                     onClick={handleLoginStatus}
                   >
+                    {busy === "login-status" ? <Spin size="sm" /> : <IconRefresh size={14} />}
                     我已扫码，完成登录
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    loading={busy === "engine-stop"}
-                    icon={<IconZap size={14} />}
-                    onClick={() => void handleEngineStop()}
-                  >
-                    停止引擎
                   </Button>
                 </>
               ) : (
@@ -673,214 +909,19 @@ export const Messaging: React.FC = () => {
                     关闭
                   </Button>
                   <Button
+                    disabled={probing}
                     size="sm"
-                    variant="primary"
-                    loading={busy === "engine-start"}
-                    icon={<IconZap size={14} />}
-                    onClick={() => void handleEngineStart()}
+                    variant="default"
+                    onClick={() => void runProbe(loginInstance)}
                   >
-                    启动内置引擎
+                    {probing ? <Spin size="sm" /> : <IconRefresh size={14} />}
+                    重新检测
                   </Button>
                 </>
-              )
-            ) : probe?.webui_reachable ? (
-              <>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    window.open(loginInstance.config.webui_url, "_blank", "noopener,noreferrer")
-                  }
-                >
-                  新窗口打开
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={busy === "login-status"}
-                  icon={<IconRefresh size={14} />}
-                  onClick={handleLoginStatus}
-                >
-                  我已扫码，完成登录
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button size="sm" variant="ghost" onClick={() => setLoginInstance(null)}>
-                  关闭
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={probing}
-                  icon={<IconRefresh size={14} />}
-                  onClick={() => void runProbe(loginInstance)}
-                >
-                  重新检测
-                </Button>
-              </>
-            )
-          }
-        >
-          {probing ? (
-            <LoadingState message="正在检测服务..." />
-          ) : loginInstance.config.embedded_engine === "true" ? (
-            probe?.api_reachable ? (
-              <div className="flex flex-col items-center gap-3">
-                <p className="text-center text-xs text-gh-text-secondary">
-                  用手机 QQ 扫描下方二维码，登录后本实例即可开始收发消息
-                </p>
-                {qrUrl ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <img
-                      src={qrUrl}
-                      alt="QQ 登录二维码"
-                      className="h-72 w-72 rounded-lg border border-gh-border bg-white object-contain p-2"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void handleRefreshQr()}
-                    >
-                      <IconRefresh className="h-3.5 w-3.5" />
-                      刷新二维码
-                    </Button>
-                    <p className="text-center text-xs text-gh-text-secondary">
-                      二维码失效或无法扫码时，点击上方按钮刷新
-                    </p>
-                  </div>
-                ) : (
-                  <LoadingState message="正在获取二维码..." />
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <div className="rounded-lg border border-gh-danger/40 bg-gh-danger/10 px-3 py-2 text-xs text-gh-danger">
-                  {busy === "engine-start"
-                    ? "正在下载并启动内置引擎（首次需联网下载，可能需几分钟）..."
-                    : (probe?.message ?? "内置引擎尚未启动")}
-                </div>
-                <ol className="list-decimal space-y-1 pl-4 text-xs text-gh-text-secondary">
-                  <li>系统会自动下载并运行 QQ 协议引擎（首次需联网，之后无需安装任何东西）</li>
-                  <li>安装完成后自动显示二维码，用手机 QQ 扫码即可</li>
-                  <li>
-                    如自动下载失败（网络无法访问 Docker Hub
-                    时），可在「高级设置」填写镜像加速源后重试
-                  </li>
-                </ol>
-                <button
-                  type="button"
-                  onClick={() => setShowAdvanced((value) => !value)}
-                  className="self-start text-xs text-gh-accent hover:underline"
-                >
-                  {showAdvanced ? "收起高级设置" : "高级设置（修改引擎端口/地址）"}
-                </button>
-                {showAdvanced && (
-                  <div className="grid grid-cols-1 gap-2">
-                    <Input
-                      label="OneBot API 地址"
-                      placeholder="http://127.0.0.1:3000"
-                      value={editApiBaseUrl}
-                      onChange={(event) => setEditApiBaseUrl(event.target.value)}
-                    />
-                    <Input
-                      label="事件回调地址（可选）"
-                      placeholder="http://127.0.0.1:8000/api/v1/messaging/events/qq"
-                      value={editWebuiUrl}
-                      onChange={(event) => setEditWebuiUrl(event.target.value)}
-                    />
-                    <Input
-                      label="代理地址（留空则使用系统默认代理）"
-                      placeholder="http://127.0.0.1:7890"
-                      value={editProxyUrl}
-                      onChange={(event) => setEditProxyUrl(event.target.value)}
-                    />
-                    <Input
-                      label="签名服务器 sign_url（留空自动使用官方）"
-                      placeholder="https://sign.lagrangecore.org/api/sign/46494"
-                      value={editSignUrl}
-                      onChange={(event) => setEditSignUrl(event.target.value)}
-                    />
-                    <Input
-                      label="引擎镜像源（可选；Docker Hub 不可达时填加速源，如 docker.m.daocloud.io）"
-                      placeholder="docker.m.daocloud.io"
-                      value={editMirror}
-                      onChange={(event) => setEditMirror(event.target.value)}
-                    />
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      loading={busy === "save-config"}
-                      onClick={() => void handleSaveConfig()}
-                    >
-                      保存并重新检测
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )
-          ) : probe?.webui_reachable ? (
-            <div className="flex flex-col items-center gap-3">
-              <p className="text-center text-xs text-gh-text-secondary">
-                用手机 QQ 扫描下方二维码，登录后本实例即可开始收发消息
-              </p>
-              <iframe
-                title="NapCat 登录二维码"
-                src={loginInstance.config.webui_url}
-                className="h-80 w-full rounded-lg border border-gh-border bg-white"
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <div className="rounded-lg border border-gh-danger/40 bg-gh-danger/10 px-3 py-2 text-xs text-gh-danger">
-                {probe?.message ?? "NapCat 服务不可达"}
-              </div>
-              <ol className="list-decimal space-y-1 pl-4 text-xs text-gh-text-secondary">
-                <li>在本机或服务器启动 NapCat（默认 WebUI 6099 / API 3000）</li>
-                <li>确认地址无误后点击「重新检测」</li>
-                <li>若 NapCat 不在默认地址，展开「高级设置」修改</li>
-              </ol>
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((value) => !value)}
-                className="self-start text-xs text-gh-accent hover:underline"
-              >
-                {showAdvanced ? "收起高级设置" : "高级设置（修改 NapCat 地址）"}
-              </button>
-              {showAdvanced && (
-                <div className="grid grid-cols-1 gap-2">
-                  <Input
-                    label="NapCat WebUI 地址（二维码）"
-                    placeholder="http://127.0.0.1:6099/webui"
-                    value={editWebuiUrl}
-                    onChange={(event) => setEditWebuiUrl(event.target.value)}
-                  />
-                  <Input
-                    label="OneBot API 地址"
-                    placeholder="http://127.0.0.1:3000"
-                    value={editApiBaseUrl}
-                    onChange={(event) => setEditApiBaseUrl(event.target.value)}
-                  />
-                  <Input
-                    label="签名服务器 sign_url（留空自动使用官方）"
-                    placeholder="https://sign.lagrangecore.org/api/sign/46494"
-                    value={editSignUrl}
-                    onChange={(event) => setEditSignUrl(event.target.value)}
-                  />
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    loading={busy === "save-config"}
-                    onClick={() => void handleSaveConfig()}
-                  >
-                    保存并重新检测
-                  </Button>
-                </div>
               )}
-            </div>
-          )}
-        </Modal>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

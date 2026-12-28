@@ -1,5 +1,6 @@
+import { Card } from "@hx/ui/ui/card";
 import React, { useMemo, useState } from "react";
-import { Card, Select } from "../../components/ui/Primitives";
+import { OptionSelect } from "../../components/OptionSelect";
 import type { TokenToolAccount } from "../../types";
 import { GoogleOAuthControls } from "./GoogleOAuthControls";
 import { GoogleOAuthCreatePath } from "./GoogleOAuthCreatePath";
@@ -21,14 +22,14 @@ export function GoogleTokenWorkspace({ accounts, onChanged }: GoogleTokenWorkspa
 
   return (
     <div className="space-y-5">
-      <Card className="p-5 space-y-4">
+      <Card className="block py-0 p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-gh-text">Google OAuth 一键授权</h2>
           <p className="mt-1 text-xs leading-relaxed text-gh-text-secondary">
             授权成功后，Refresh Token 会直接加密写入 Gmail 账号，不需要手动复制 Token。
           </p>
         </div>
-        <Select
+        <OptionSelect
           label="账号操作"
           value={mode}
           onChange={(value) => setMode(value as "existing" | "create")}
@@ -38,7 +39,7 @@ export function GoogleTokenWorkspace({ accounts, onChanged }: GoogleTokenWorkspa
           ]}
         />
         {mode === "existing" ? (
-          <Select
+          <OptionSelect
             label="Gmail 账号"
             value={accountId}
             onChange={setAccountId}

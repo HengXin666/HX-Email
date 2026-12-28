@@ -1,3 +1,5 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
 import React from "react";
 import {
   IconActivity,
@@ -10,8 +12,8 @@ import {
   IconServer,
   IconShield,
 } from "../../components/icons";
-import { Badge, Button } from "../../components/ui/Primitives";
 import type { ActivityStats, Group, Overview, Platform, UsableEmail } from "../../types";
+import { tint } from "../../utils/tint";
 
 type WorkbenchIcon = React.FC<{
   size?: number;
@@ -131,27 +133,32 @@ export const OperationPanel: React.FC<OperationPanelProps> = ({
               {selectedEmail.address}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <Badge color={selectedEmail.status === "active" ? "#3fb950" : "#6e7681"}>
+              <Badge
+                variant="outline"
+                style={tint(selectedEmail.status === "active" ? "#3fb950" : "#6e7681")}
+              >
                 {selectedEmail.status === "active" ? "活跃" : selectedEmail.status}
               </Badge>
-              <Badge color={selectedEmail.group?.color ?? "#6e7681"}>
+              <Badge variant="outline" style={tint(selectedEmail.group?.color ?? "#6e7681")}>
                 {selectedEmail.group?.name ?? "未分组"}
               </Badge>
-              <Badge color="#58a6ff">{getEmailKindLabel(selectedEmail.kind)}</Badge>
+              <Badge variant="outline" style={tint("#58a6ff")}>
+                {getEmailKindLabel(selectedEmail.kind)}
+              </Badge>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" size="sm" onClick={() => onNavigate("/accounts")}>
+            <Button variant="outline" size="sm" onClick={() => onNavigate("/accounts")}>
               <IconKey size={13} /> 验证码
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => onNavigate("/platforms")}>
+            <Button variant="outline" size="sm" onClick={() => onNavigate("/platforms")}>
               <IconLink size={13} /> 绑定平台
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => onNavigate("/pool-admin")}>
+            <Button variant="outline" size="sm" onClick={() => onNavigate("/pool-admin")}>
               <IconDatabase size={13} /> 邮箱池
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => onNavigate("/api")}>
+            <Button variant="outline" size="sm" onClick={() => onNavigate("/api")}>
               <IconCode size={13} /> API
             </Button>
           </div>
