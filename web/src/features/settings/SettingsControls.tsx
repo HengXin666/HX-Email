@@ -3,12 +3,14 @@ import type React from "react";
 import type { TestOutcome } from "./types";
 
 interface SettingsToggleProps {
+  label: string;
   enabled: boolean;
   onChange: (isEnabled: boolean) => void;
   disabled?: boolean;
 }
 
 export const SettingsToggle: React.FC<SettingsToggleProps> = ({
+  label,
   enabled,
   onChange,
   disabled = false,
@@ -16,6 +18,7 @@ export const SettingsToggle: React.FC<SettingsToggleProps> = ({
   <button
     type="button"
     role="switch"
+    aria-label={label}
     aria-checked={enabled}
     disabled={disabled}
     onClick={() => onChange(!enabled)}
@@ -55,7 +58,6 @@ export const TestResult: React.FC<{ result: TestOutcome | null }> = ({ result })
 };
 
 interface ToggleRowProps extends SettingsToggleProps {
-  label: string;
   description: string;
 }
 
@@ -71,7 +73,7 @@ export const ToggleRow: React.FC<ToggleRowProps> = ({
       <div className="text-sm text-gh-text">{label}</div>
       <div className="text-xs text-gh-text-secondary">{description}</div>
     </div>
-    <SettingsToggle enabled={enabled} onChange={onChange} disabled={disabled} />
+    <SettingsToggle label={label} enabled={enabled} onChange={onChange} disabled={disabled} />
   </div>
 );
 

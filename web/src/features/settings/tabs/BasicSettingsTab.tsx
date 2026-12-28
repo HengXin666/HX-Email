@@ -253,6 +253,7 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
                 <div className="text-xs text-gh-text-secondary">自动识别验证邮件中的验证码</div>
               </div>
               <SettingsToggle
+                label="启用验证码 AI"
                 enabled={settings.verification_ai_enabled === "true"}
                 onChange={(value) =>
                   setSetting("verification_ai_enabled", value ? "true" : "false")
@@ -342,6 +343,7 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
                   </div>
                 </div>
                 <SettingsToggle
+                  label="后台定时随机刷新"
                   enabled={settings.refresh_schedule_enabled === "true"}
                   onChange={(value) =>
                     setSetting("refresh_schedule_enabled", value ? "true" : "false")

@@ -68,6 +68,7 @@ export const UserManagementSettingsTab: React.FC<SettingsTabProps> = ({ toast, u
             <div className="text-xs text-gh-text-secondary">关闭后仅已有用户可以登录</div>
           </div>
           <SettingsToggle
+            label="允许新用户注册"
             enabled={isRegistrationEnabled}
             onChange={(value) => void handleRegistrationChange(value)}
             disabled={isLoading || isSavingRegistration}

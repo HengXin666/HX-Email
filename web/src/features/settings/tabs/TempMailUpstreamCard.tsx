@@ -116,7 +116,11 @@ export const TempMailUpstreamCard: React.FC<TempMailUpstreamCardProps> = ({
         <div className="min-w-0 flex-1">
           <SectionHeader>{label}</SectionHeader>
         </div>
-        <SettingsToggle enabled={upstream.enabled} onChange={(enabled) => onChange({ enabled })} />
+        <SettingsToggle
+          label={`启用上游 ${label}`}
+          enabled={upstream.enabled}
+          onChange={(enabled) => onChange({ enabled })}
+        />
         <Button
           variant="ghost"
           size="sm"
