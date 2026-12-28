@@ -19,6 +19,14 @@ var apiProxy = {
     "/api/external": apiTarget,
     "/google": apiTarget,
 };
+var VENDOR_CHUNKS = {
+    react: /node_modules\/(react|react-dom|scheduler|react-router|react-router-dom)\//,
+    motion: /node_modules\/(framer-motion|motion-dom|motion-utils)\//,
+};
+// 稳定的 vendor 块: 业务改动不连带失效缓存
+var manualChunks = function (id) {
+    return Object.keys(VENDOR_CHUNKS).find(function (name) { return VENDOR_CHUNKS[name].test(id); });
+};
 export default defineConfig({
     plugins: [
         react(),
@@ -31,6 +39,9 @@ export default defineConfig({
             ]; },
         },
     ],
+    build: {
+        rollupOptions: { output: { manualChunks: manualChunks } },
+    },
     server: {
         proxy: apiProxy,
     },

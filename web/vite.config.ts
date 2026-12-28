@@ -11,6 +11,15 @@ const apiProxy = {
   "/google": apiTarget,
 };
 
+const VENDOR_CHUNKS: Record<string, RegExp> = {
+  react: /node_modules\/(react|react-dom|scheduler|react-router|react-router-dom)\//,
+  motion: /node_modules\/(framer-motion|motion-dom|motion-utils)\//,
+};
+
+// 稳定的 vendor 块: 业务改动不连带失效缓存
+const manualChunks = (id: string): string | undefined =>
+  Object.keys(VENDOR_CHUNKS).find((name) => VENDOR_CHUNKS[name].test(id));
+
 export default defineConfig({
   plugins: [
     react(),
@@ -23,6 +32,9 @@ export default defineConfig({
       ],
     },
   ],
+  build: {
+    rollupOptions: { output: { manualChunks } },
+  },
   server: {
     proxy: apiProxy,
   },

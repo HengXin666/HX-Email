@@ -7,9 +7,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarProvider,
 } from "@hx/ui/ui/sidebar";
 import { ThemeToggle } from "@hx/ui/ui/theme-toggle";
+import { AnimatePresence, motion } from "framer-motion";
 import type React from "react";
+import { Suspense } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useApp } from "../store/AppContext";
@@ -139,6 +142,31 @@ export const AppSidebar: React.FC = () => {
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+  );
+};
+
+// 已登录壳; 页面懒加载时侧栏常驻, 只主区占位
+export const ProtectedLayout: React.FC<{
+  children: React.ReactNode;
+  fallback: React.ReactNode;
+}> = ({ children, fallback }) => {
+  const location = useLocation();
+  return (
+    <SidebarProvider className="h-svh overflow-hidden">
+      <AppSidebar />
+      <AnimatePresence mode="wait">
+        <motion.main
+          key={location.pathname}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="flex-1 flex flex-col min-w-0 overflow-hidden"
+        >
+          <Suspense fallback={fallback}>{children}</Suspense>
+        </motion.main>
+      </AnimatePresence>
+    </SidebarProvider>
   );
 };
 
