@@ -15,6 +15,8 @@ import type React from "react";
 import { Suspense } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import logoPng from "../assets/logo-72.png";
+import logoWebp from "../assets/logo-72.webp";
 import { useApp } from "../store/AppContext";
 import {
   IconActivity,
@@ -66,14 +68,18 @@ export const AppSidebar: React.FC = () => {
   return (
     <Sidebar collapsible="none" className="h-svh w-16 shrink-0 border-r md:w-40">
       <SidebarHeader className="h-14 flex-row items-center justify-center gap-3 border-b px-3 md:justify-start md:px-4">
-        <img
-          src="/icon-512.png"
-          alt="HX-Email"
-          width="36"
-          height="36"
-          draggable={false}
-          className="size-9 shrink-0 rounded-lg object-contain"
-        />
+        {/* 36px 位 2x 图, 免拉 512 图标 */}
+        <picture className="flex shrink-0">
+          <source srcSet={logoWebp} type="image/webp" />
+          <img
+            src={logoPng}
+            alt="HX-Email"
+            width="36"
+            height="36"
+            draggable={false}
+            className="size-9 rounded-lg object-contain"
+          />
+        </picture>
         <div className="hidden flex-col leading-tight md:flex">
           <span className="gradient-text text-sm font-semibold">HX-Email</span>
           <span className="text-[10px] text-muted-foreground">可用邮箱工作台</span>
