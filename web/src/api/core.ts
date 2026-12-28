@@ -1,6 +1,7 @@
 import type { PatrolStreamEvent, SSERefreshEvent } from "../types";
 
-let _sessionExpiredHandled = false;
+// 按 token 去重: 同 token 并发 401 只登出一次, 重新登录后的新 token 仍能再登出
+let expiredToken: string | null = null;
 
 function getStoredToken(): string | null {
   try {
@@ -10,9 +11,9 @@ function getStoredToken(): string | null {
   }
 }
 
-function handleSessionExpired(): void {
-  if (_sessionExpiredHandled) return;
-  _sessionExpiredHandled = true;
+function handleSessionExpired(token: string): void {
+  if (expiredToken === token) return;
+  expiredToken = token;
   try {
     window.sessionStorage?.setItem("hx_session_expired", "1");
   } catch {
@@ -59,7 +60,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await apiFetch(path, { ...init, headers });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
   if (!res.ok) {
@@ -84,7 +85,7 @@ async function requestText(path: string, init: RequestInit = {}): Promise<string
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const res = await apiFetch(path, { ...init, headers });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
   if (!res.ok) {
@@ -103,7 +104,7 @@ async function requestBlob(path: string, init: RequestInit = {}): Promise<Blob> 
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const res = await apiFetch(path, { ...init, headers });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
   if (!res.ok) {
@@ -147,7 +148,7 @@ async function streamRefresh(
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
   if (!res.ok) {
@@ -221,7 +222,7 @@ async function subscribePatrol(onEvent: (event: PatrolStreamEvent) => void): Pro
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 401 && token) {
-      handleSessionExpired();
+      handleSessionExpired(token);
       throw new Error("登录已过期，请重新登录");
     }
     if (!res.ok) {
