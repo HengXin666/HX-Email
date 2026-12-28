@@ -1,0 +1,191 @@
+{
+  "repo": "HengXin666/HX-Email",
+  "identity": {
+    "verb": "从一墙信箱里抽出新到的信, 把里面的验证码化成光带递进等着的注册表单",
+    "pose_key": "stream-code-ribbon-from-mailbox-wall-into-form",
+    "motif": "bubbles",
+    "layout": "art-right",
+    "why": "邮件与通知: 气泡做背景, 长春花蓝配琥珀是信封和邮戳的颜色; 看板娘站在各家邮箱排成的信箱墙前, 把验证码直接送进注册表单, 这就是 注册, 收码, 绑定 这条流水"
+  },
+  "palette": {
+    "bg": "#0a0d18",
+    "card": "#121726",
+    "line": "#262d45",
+    "fg": "#eef1fb",
+    "mute": "#a3abc6",
+    "a1": "#5b81ff",
+    "a2": "#ffb454",
+    "a3": "#ff88ff"
+  },
+  "sticker": "docs/assets/art/sticker.png",
+  "hero": {
+    "layout": "art-right",
+    "motif": "bubbles",
+    "art": "docs/assets/art/hero-art.jpg",
+    "motif_opacity": 0.28,
+    "kicker": "MAIL · CODE · BIND",
+    "title": "HX-Email",
+    "tagline": "注册与验证场景的多邮箱工作台",
+    "slogan": "自动收码 · 平台绑定 · 邮箱池取号",
+    "chips": [
+      "v0.11.1",
+      "FastAPI · React 19",
+      "Docker · 主从同步"
+    ]
+  },
+  "terminal": {
+    "label": "签名卡: 几封编出来的信过一遍 HX-Email 的验证码提取 (容器里跑 server 的纯函数, 不连任何邮箱)",
+    "title": "hx-email · verification/extract.py",
+    "prompt": "$",
+    "columns": 1,
+    "blocks": [
+      {
+        "cmd": "uv run python demo_extract.py",
+        "out": [
+          "登录验证 -> code=384921",
+          "Your sign-in code -> code=582139",
+          "セキュリティ コード -> code=327333",
+          "Your verification code -> code=None",
+          "Verification code -> code=None",
+          "Confirm your email -> code=None link=https://example.com/verify?token=q8Zt1x"
+        ]
+      }
+    ]
+  },
+  "flow": {
+    "label": "HX-Email 数据流: 各家邮箱, 临时邮箱和消息平台进同一个后端, 再分发给工作台, 邮箱池 API, 通知和从机",
+    "style": "hub",
+    "hub": {
+      "title": "hx-email",
+      "sub": "FastAPI · SQLite · 轮询与 outbox"
+    },
+    "nodes": [
+      {
+        "title": "Outlook · Gmail · IMAP",
+        "sub": "OAuth / 应用专用密码"
+      },
+      {
+        "title": "Web 工作台",
+        "sub": "React 19 · 中英双语",
+        "out": true
+      },
+      {
+        "title": "CF 临时邮箱",
+        "sub": "多个 Worker 上游"
+      },
+      {
+        "title": "外部邮箱池 API",
+        "sub": "claim-random · complete",
+        "out": true
+      },
+      {
+        "title": "QQ · GitHub",
+        "sub": "消息插件与路由网关"
+      },
+      {
+        "title": "通知",
+        "sub": "SMTP · Telegram · Webhook · Shell",
+        "out": true
+      }
+    ]
+  },
+  "features": {
+    "label": "HX-Email 亮点",
+    "cols": 2,
+    "items": [
+      {
+        "icon": "mail",
+        "title": "多邮箱统一管理",
+        "sub": "Outlook · Gmail · 任意 IMAP",
+        "points": [
+          "主地址, 别名, Plus 子地址, 临时地址统一纳管",
+          "分组与标签各配轮询与通知"
+        ]
+      },
+      {
+        "icon": "search",
+        "title": "验证码与验证链接",
+        "sub": "verification/extract.py",
+        "points": [
+          "多语种上下文打分, 拿不准就不填",
+          "按收件地址过滤, 别名不串读"
+        ]
+      },
+      {
+        "icon": "link",
+        "title": "平台绑定",
+        "sub": "使用中 · 待验证 · 有风险 · 已归档",
+        "points": [
+          "记下每个邮箱注册过哪些平台",
+          "每条绑定可附备注"
+        ]
+      },
+      {
+        "icon": "layers",
+        "title": "邮箱池与临时邮箱",
+        "sub": "领取 · 释放 · 完成 · 冷却",
+        "points": [
+          "外部 API Key 取号, 给自动化注册用",
+          "Cloudflare 临时邮箱读信提码"
+        ]
+      },
+      {
+        "icon": "bell",
+        "title": "自动化通知",
+        "sub": "3 ~ 86400 秒轮询",
+        "points": [
+          "新邮件首次入库才投递",
+          "失败进 outbox, 最多重试 3 次"
+        ]
+      },
+      {
+        "icon": "cloud",
+        "title": "部署与同步",
+        "sub": "Docker · ghcr.io 双架构镜像",
+        "points": [
+          "界面里一键更新",
+          "主从双向收敛, 只增不删"
+        ]
+      }
+    ]
+  },
+  "metrics_label": "HX-Email 的几个数 (2026-12-29 在容器里数的)",
+  "metrics": [
+    {
+      "value": "720 个",
+      "label": "后端 pytest 用例"
+    },
+    {
+      "value": "34 个",
+      "label": "验证码提取回归, 20 种语言"
+    },
+    {
+      "value": "5 种",
+      "label": "通知渠道"
+    },
+    {
+      "value": "3 次",
+      "label": "投递失败自动重试"
+    }
+  ],
+  "stats": {
+    "exclude": [
+      "docs/assets/*",
+      "*package-lock.json",
+      "*uv.lock",
+      "web/public/*",
+      "web/src/assets/*",
+      "ref/*",
+      "audit/*",
+      ".codex/*",
+      ".claude/*",
+      ".agents/skills/*"
+    ],
+    "sticker": "docs/assets/art/sticker.png",
+    "labels": {
+      "title": "HX-Email 进展",
+      "chart": "净代码行 (折线) 与提交 (柱), 时间轴从第一次提交到今天"
+    }
+  },
+  "metrics_sticker": false
+}
