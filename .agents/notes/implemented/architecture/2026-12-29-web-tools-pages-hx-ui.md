@@ -11,6 +11,7 @@ Decision-ID: web-tools-pages-hx-ui
 - `web/src/pages/tools/audit-log/auditColumns.tsx`
 - `web/src/pages/tools/refresh-log/refreshColumns.tsx`
 - `web/src/pages/tools/pool-admin/poolColumns.tsx`
+- `web/src/pages/tools/temp-mail/TempMailDetail.tsx`
 
 ## Problem
 
