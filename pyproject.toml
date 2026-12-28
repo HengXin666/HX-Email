@@ -16,6 +16,7 @@ line-length = 100
 exclude = [
     "ref/",
     ".github/scripts/",  # 仓库治理托管脚本, 由 HX-Workflows 生成
+    ".github/readme-stats/",  # README 进展卡生成器, 由 HX-Home hx-readme-showcase skill 原样复制
     ".claude/skills/",
     ".agents/skills/",
     ".codex/skills/",
