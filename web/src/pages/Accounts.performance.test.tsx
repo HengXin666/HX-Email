@@ -6,44 +6,49 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EmailAccount, SSERefreshEvent, UsableEmail } from "../types";
 import { Accounts } from "./Accounts";
 
-vi.mock("framer-motion", () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-  motion: {
-    div: ({
-      children,
-      animate: _animate,
-      exit: _exit,
-      initial: _initial,
-      layout: _layout,
-      transition: _transition,
-      whileHover: _whileHover,
-      whileTap: _whileTap,
-      ...props
-    }: React.HTMLAttributes<HTMLDivElement> & Record<string, unknown>) => (
-      <div {...props}>{children}</div>
-    ),
-  },
-  Reorder: {
-    Group: ({
-      children,
-      values: _values,
-      onReorder: _onReorder,
-      ...props
-    }: React.HTMLAttributes<HTMLDivElement> & Record<string, unknown>) => (
-      <div {...props}>{children}</div>
-    ),
-    Item: ({
-      children,
-      value: _value,
-      dragListener: _dragListener,
-      dragControls: _dragControls,
-      ...props
-    }: React.HTMLAttributes<HTMLLIElement> & Record<string, unknown>) => (
-      <li {...props}>{children}</li>
-    ),
-  },
-  useDragControls: () => ({ start: vi.fn() }),
-}));
+// jsdom 没有 ResizeObserver; ChipGroup / VirtualList 要用
+class ResizeObserverStub {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+
+vi.mock("framer-motion", () => {
+  const strip = ({
+    animate: _animate,
+    exit: _exit,
+    initial: _initial,
+    layout: _layout,
+    transition: _transition,
+    whileHover: _whileHover,
+    whileTap: _whileTap,
+    values: _values,
+    onReorder: _onReorder,
+    value: _value,
+    dragListener: _dragListener,
+    dragControls: _dragControls,
+    axis: _axis,
+    ...props
+  }: Record<string, unknown>) => props;
+  const tag =
+    (name: string) =>
+    ({ children, ...props }: { children?: React.ReactNode } & Record<string, unknown>) =>
+      React.createElement(name, strip(props), children);
+  // 每个标签只建一次组件, 否则每次渲染都会重挂载
+  const cache: Map<string, ReturnType<typeof tag>> = new Map();
+  const motionTag = (name: string): ReturnType<typeof tag> => {
+    const hit = cache.get(name) ?? tag(name);
+    cache.set(name, hit);
+    return hit;
+  };
+  return {
+    AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
+    motion: new Proxy({}, { get: (_target, name: string) => motionTag(name) }),
+    Reorder: { Group: tag("ul"), Item: tag("li") },
+    useDragControls: () => ({ start: vi.fn() }),
+  };
+});
 
 const listPoolEntries = vi.fn();
 const getMessagesPage = vi.fn();
@@ -215,9 +220,7 @@ afterEach(() => {
 test("email detail uses cached verification history instead of live verification reads", async () => {
   renderAccounts();
 
-  const emailCard = screen.getByText("Owner").closest(".cursor-pointer");
-  expect(emailCard).not.toBeNull();
-  fireEvent.click(emailCard as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Owner" }));
 
   await waitFor(() => {
     expect(getMessagesPage).toHaveBeenCalledWith(7, expect.any(Number), 0);
@@ -230,8 +233,7 @@ test("email detail uses cached verification history instead of live verification
 test("message verification code copies without expanding the message", async () => {
   renderAccounts();
 
-  const emailCard = screen.getByText("Owner").closest(".cursor-pointer");
-  fireEvent.click(emailCard as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Owner" }));
 
   const codeButton = await screen.findByRole("button", { name: "复制验证码 123456" });
   fireEvent.click(codeButton);
@@ -239,7 +241,10 @@ test("message verification code copies without expanding the message", async () 
   await waitFor(() => {
     expect(document.execCommand).toHaveBeenCalledWith("copy");
   });
-  expect(codeButton.closest(".cursor-pointer")?.querySelector(".rotate-180")).toBeNull();
+  expect(screen.getByRole("button", { name: "Login code" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
 });
 
 test("verification button uses incremental fetch before reading cached history", async () => {
@@ -285,7 +290,7 @@ test("settings credential tab uses account detail provider when list cache misse
   renderAccounts();
 
   fireEvent.click(screen.getByTitle("设置"));
-  fireEvent.click(screen.getByRole("button", { name: "凭证" }));
+  fireEvent.click(screen.getByRole("tab", { name: "凭证" }));
 
   await waitFor(() => {
     expect(getEmailAccount).toHaveBeenCalledWith(99);
@@ -301,7 +306,7 @@ test("gmail credential tab generates a copyable authorization link instead of op
   renderAccounts();
 
   fireEvent.click(screen.getByTitle("设置"));
-  fireEvent.click(screen.getByRole("button", { name: "凭证" }));
+  fireEvent.click(screen.getByRole("tab", { name: "凭证" }));
   const generateButton = await screen.findByRole("button", { name: "生成授权链接" });
   await waitFor(() => expect(generateButton).toBeEnabled());
   fireEvent.click(generateButton);
@@ -324,7 +329,7 @@ test("gmail OAuth setup explains Cloud requirements and testing expiry", async (
   renderAccounts();
 
   fireEvent.click(screen.getByTitle("设置"));
-  fireEvent.click(screen.getByRole("button", { name: "凭证" }));
+  fireEvent.click(screen.getByRole("tab", { name: "凭证" }));
 
   expect(await screen.findByText("1. 创建 Google Cloud 项目")).toBeInTheDocument();
   expect(screen.getByText("https://mail.google.com/")).toBeInTheDocument();
@@ -412,10 +417,9 @@ test("refresh all closes progress and reports the completed SSE summary", async 
 test("bindings tab analyze button auto-binds rule-matched platforms", async () => {
   renderAccounts();
 
-  const emailCard = screen.getByText("Owner").closest(".cursor-pointer");
-  fireEvent.click(emailCard as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Owner" }));
 
-  fireEvent.click(await screen.findByRole("button", { name: /平台绑定/ }));
+  fireEvent.click(await screen.findByRole("tab", { name: /平台绑定/ }));
   fireEvent.click(await screen.findByRole("button", { name: /分析邮件并绑定/ }));
 
   await waitFor(() => {
