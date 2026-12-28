@@ -30,11 +30,16 @@ Decision-ID: web-overview-public-pages-hx-ui
   "注册用户名 / 注册密码" 与登录表单区分, 测试和读屏按标签找), 勾选用 `Checkbox`. 未激活的表单卡加
   `inert`. 右侧插画是不透明白底图, 文字放在 `bg-card/85` 底板上, 两种主题都可读. 滑动 250ms, 减弱动效时 0
 
+- `StatChart` 保留自绘 SVG, 只换令牌 (序列色缺省 `--chart-1..5`): `AreaTrend` 的提示框不显示逐点明细
+  (巡航轮次的成功 / 失败数) 也不走 `valueFormatter`, 换过去会丢信息; 已报 HX-UI 缺口. `PatrolPanel` 用
+  `Button` 与 `Progress`
+
 ## Alternatives considered
 
 - **什么都不做 / 复用现有**: `gh-*` 已映射到令牌, 页面能用. 否决: 过渡桥要删, 写死的 hex 在亮色下失真
   (首页 hero 标题不可读)
 - **切换和选中留在 state**: 改动更少. 否决: 刷新和深链接丢状态, 违反前端规则
+- **StatChart 换成 AreaTrend**: 少一个本地图表. 否决: 丢掉逐点明细和百分比格式, 行为倒退
 - **选中邮箱也 push 进历史**: 后退能回到上一个选中. 否决: 点几下列表就把后退键填满, 后退应离开页面
 
 ## Consequences

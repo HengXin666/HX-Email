@@ -1,7 +1,9 @@
+import { Button } from "@hx/ui/ui/button";
+import { Progress } from "@hx/ui/ui/progress";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, subscribePatrol } from "../../api/client";
-import { IconPause, IconPlay, IconRefresh, IconSquare, IconX } from "../../components/icons";
+import { IconPause, IconPlay, IconRefresh, IconSquare } from "../../components/icons";
 import type { PatrolSnapshot, PatrolStreamEvent } from "../../types";
 import { formatRelativeTime } from "../../utils/time";
 
@@ -135,102 +137,104 @@ export const PatrolPanel: React.FC = () => {
       ? Math.min(100, Math.round((snapshot.current / snapshot.total) * 100))
       : 0;
 
+  const failed = snapshot?.status === "error" || snapshot?.status === "stopped";
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-gh-text">
+        <div className="flex items-center gap-2 text-sm font-semibold" aria-live="polite">
           <IconRefresh
             size={14}
-            className={running ? "text-gh-accent animate-spin" : "text-gh-text-muted"}
+            className={running ? "animate-spin text-brand" : "text-muted-foreground"}
           />
           {snapshot ? (STATUS_LABELS[snapshot.status] ?? snapshot.status) : "查询中..."}
           {snapshot?.mode_label ? (
-            <span className="text-xs font-normal text-gh-text-secondary">
+            <span className="text-xs font-normal text-muted-foreground">
               ({snapshot.mode_label})
             </span>
           ) : null}
         </div>
-        <button
+        <Button
+          variant="ghost"
+          size="icon-xs"
           onClick={() => void refreshStatus()}
-          className="p-1 rounded-md text-gh-text-muted hover:text-gh-accent hover:bg-gh-accent/10 transition-colors"
+          aria-label="刷新状态"
           title="刷新状态"
         >
-          <IconX size={13} className="rotate-45" />
-        </button>
+          <IconRefresh size={13} />
+        </Button>
       </div>
 
       {snapshot && snapshot.status !== "idle" && (
-        <div className="space-y-1.5 rounded-md border border-gh-border bg-gh-canvas-inset p-2.5">
+        <div className="space-y-1.5 rounded-md bg-muted p-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-gh-text-secondary tabular-nums">
+            <span className="text-muted-foreground tabular-nums">
               {snapshot.current}/{snapshot.total}
               {snapshot.email ? ` · ${snapshot.email}` : ""}
             </span>
             <span className="flex items-center gap-2 tabular-nums">
-              <span className="text-gh-success">成功 {snapshot.success}</span>
-              <span className="text-gh-danger">失败 {snapshot.failed}</span>
+              <span className="text-success">成功 {snapshot.success}</span>
+              <span className="text-destructive">失败 {snapshot.failed}</span>
             </span>
           </div>
-          <div className="h-1.5 bg-gh-canvas rounded-full overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                width: `${pct}%`,
-                background:
-                  snapshot.status === "error" || snapshot.status === "stopped"
-                    ? "var(--gh-danger, #f85149)"
-                    : "linear-gradient(90deg, #3fb950, #58a6ff)",
-              }}
-            />
-          </div>
+          <Progress
+            value={pct}
+            size="sm"
+            tone={failed ? "destructive" : "success"}
+            aria-label="巡检进度"
+          />
           {snapshot.started_at && (
-            <div className="text-[10px] text-gh-text-muted">
+            <div className="text-[10px] text-muted-foreground">
               开始于 {formatRelativeTime(snapshot.started_at)}
               {snapshot.finished_at ? ` · 结束于 ${formatRelativeTime(snapshot.finished_at)}` : ""}
             </div>
           )}
           {snapshot.error && (
-            <div className="text-[11px] text-gh-danger break-all">{snapshot.error}</div>
+            <div className="text-[11px] break-all text-destructive">{snapshot.error}</div>
           )}
         </div>
       )}
 
       <div className="flex items-center gap-1.5">
-        <button
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
           onClick={() => void startPatrol()}
           disabled={running || starting}
-          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-gh-accent bg-gh-accent/10 border border-gh-accent/30 hover:bg-gh-accent/20 transition-colors disabled:opacity-40"
           title="批量刷新全部 OAuth 账号 Token"
         >
           <IconRefresh size={13} className={starting ? "animate-spin" : ""} />
           巡查全部
-        </button>
+        </Button>
         {running && (
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() =>
               void runAction(paused ? "resume" : "pause", paused ? "已恢复" : "已暂停")
             }
             disabled={acting}
-            className="inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-gh-warning bg-gh-warning/10 border border-gh-warning/30 hover:bg-gh-warning/20 transition-colors disabled:opacity-40"
             title={paused ? "恢复巡检" : "暂停巡检"}
           >
             {paused ? <IconPlay size={13} /> : <IconPause size={13} />}
             {paused ? "恢复" : "暂停"}
-          </button>
+          </Button>
         )}
         {running && (
-          <button
+          <Button
+            variant="destructive"
+            size="sm"
             onClick={() => void runAction("stop", "已终止巡检")}
             disabled={acting}
-            className="inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-gh-danger bg-gh-danger/10 border border-gh-danger/30 hover:bg-gh-danger/20 transition-colors disabled:opacity-40"
             title="终止巡检"
           >
             <IconSquare size={12} />
             终止
-          </button>
+          </Button>
         )}
       </div>
-      <p className="text-[11px] text-gh-text-muted leading-relaxed">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
         巡检在后台执行, 刷新页面或切换页面不会中断; 可随时回到本页查看进度、暂停或终止。
       </p>
     </div>
