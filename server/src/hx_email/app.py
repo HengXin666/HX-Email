@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
@@ -89,6 +91,8 @@ def install_openapi_schema(app: FastAPI) -> None:
     app.openapi = custom_openapi  # type: ignore[method-assign]
 
 
+# lifespan 取代 on_event; 启动钩子经 app.state.startup_hooks
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-app-lifespan.md
 def create_app(
     settings: Settings | None = None,
     mailbox_provider: MailboxProvider | None = None,
@@ -104,10 +108,33 @@ def create_app(
         if temp_mail_providers is not None
         else {"cf": CFWorkerTempMailProvider(resolved_settings)}
     )
-    app = FastAPI(title="HX Email", version="1.0.0", description=API_DESCRIPTION)
     polling_scheduler = MailPollingScheduler(resolved_settings, resolved_mailbox_provider)
     refresh_scheduler = TokenRefreshScheduler(resolved_settings, resolved_mailbox_provider)
     sync_scheduler = SyncScheduler(resolved_settings)
+
+    @asynccontextmanager
+    async def lifespan(started: FastAPI) -> AsyncIterator[None]:
+        hooks: list[Callable[[], None]] = started.state.startup_hooks
+        for hook in hooks:
+            hook()
+        migrate(resolved_settings)
+        from hx_email.server.sync.config import reload_sync_settings, seed_sync_config_from_env
+
+        seed_sync_config_from_env(resolved_settings)
+        reload_sync_settings(resolved_settings)
+        polling_scheduler.start()
+        refresh_scheduler.start()
+        sync_scheduler.start()
+        try:
+            yield
+        finally:
+            polling_scheduler.stop()
+            refresh_scheduler.stop()
+            sync_scheduler.stop()
+
+    app = FastAPI(title="HX Email", version="1.0.0", description=API_DESCRIPTION, lifespan=lifespan)
+    # register_routes 在这里挂同步启动钩子, lifespan 先于迁移按序执行
+    app.state.startup_hooks = []
     register_routes(
         app,
         resolved_settings,
@@ -117,23 +144,6 @@ def create_app(
         resume_scheduler=polling_scheduler.resume,
     )
     install_openapi_schema(app)
-
-    @app.on_event("startup")
-    def _start_bg_fetch() -> None:
-        migrate(resolved_settings)
-        from hx_email.server.sync.config import reload_sync_settings, seed_sync_config_from_env
-
-        seed_sync_config_from_env(resolved_settings)
-        reload_sync_settings(resolved_settings)
-        polling_scheduler.start()
-        refresh_scheduler.start()
-        sync_scheduler.start()
-
-    @app.on_event("shutdown")
-    def _stop_bg_fetch() -> None:
-        polling_scheduler.stop()
-        refresh_scheduler.stop()
-        sync_scheduler.stop()
 
     return app
 
