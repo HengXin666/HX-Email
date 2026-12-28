@@ -14,6 +14,7 @@ import { usePagination } from "../hooks/usePagination";
 import type { AuditLogEntry } from "../types";
 import { formatDateTimeFull } from "../utils/time";
 import { tint } from "../utils/tint";
+import { useRequestGuard } from "./tools/shared/useRequestGuard";
 
 const PAGE_SIZE = 50;
 
@@ -69,7 +70,10 @@ export const AuditLog: React.FC = () => {
 
   const pagination = usePagination({ pageSize: PAGE_SIZE, total });
 
+  const beginRequest = useRequestGuard();
+
   const loadLogs = useCallback(async () => {
+    const isCurrent = beginRequest();
     setLoading(true);
     try {
       const params: Record<string, string | number> = {
@@ -80,14 +84,15 @@ export const AuditLog: React.FC = () => {
       if (resourceType) params.resource_type = resourceType;
 
       const res = await api.getAuditLogs(params);
+      if (!isCurrent()) return;
       setLogs(res.logs);
       setTotal(res.total);
     } catch (err: unknown) {
-      toast.error((err as { message?: string }).message || "加载失败");
+      if (isCurrent()) toast.error((err as { message?: string }).message || "加载失败");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pagination.offset, actionFilter, resourceType]);
+  }, [beginRequest, pagination.offset, actionFilter, resourceType]);
 
   useEffect(() => {
     loadLogs();

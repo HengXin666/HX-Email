@@ -1,0 +1,60 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, expect, test, vi } from "vitest";
+import { api } from "../api/client";
+import type { AuditLogEntry } from "../types";
+import { AuditLog } from "./AuditLog";
+
+vi.mock("../api/client", () => ({ api: { getAuditLogs: vi.fn() } }));
+
+type ListResult = { logs: AuditLogEntry[]; total: number };
+
+function logs(detail: string): ListResult {
+  return {
+    logs: [
+      {
+        id: 1,
+        user_id: 1,
+        action: "create",
+        resource_type: "account",
+        resource_id: 3,
+        detail,
+        ip_address: "127.0.0.1",
+        created_at: "2026-12-29T08:00:00Z",
+      },
+    ],
+    total: 1,
+  };
+}
+
+const getLogs = vi.mocked(api.getAuditLogs);
+
+beforeEach(() => {
+  getLogs.mockReset();
+});
+
+test("an older slow response does not replace the newer filter result", async () => {
+  let resolveOld: (value: ListResult) => void = () => undefined;
+  getLogs
+    .mockImplementationOnce(
+      () =>
+        new Promise<ListResult>((resolve) => {
+          resolveOld = resolve;
+        }),
+    )
+    .mockResolvedValue(logs("newer filter row"));
+  render(
+    <MemoryRouter initialEntries={["/audit"]}>
+      <ThemeProvider>
+        <AuditLog />
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getAllByRole("combobox")[0]);
+  fireEvent.keyDown(await screen.findByRole("option", { name: "delete" }), { key: "Enter" });
+  expect((await screen.findAllByText("newer filter row")).length).toBeGreaterThan(0);
+  resolveOld(logs("older stale row"));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryAllByText("older stale row")).toHaveLength(0);
+});

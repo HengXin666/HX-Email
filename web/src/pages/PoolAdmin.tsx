@@ -15,6 +15,8 @@ import { usePagination } from "../hooks/usePagination";
 import type { Pagination as PaginationType, PoolAdminAccount } from "../types";
 import { formatDateTime } from "../utils/time";
 import { tint } from "../utils/tint";
+import { useDebouncedValue } from "./tools/shared/useDebouncedValue";
+import { useRequestGuard } from "./tools/shared/useRequestGuard";
 
 const POOL_STATUS_COLORS: Record<string, string> = {
   available: "#3fb950",
@@ -118,8 +120,12 @@ export const PoolAdmin: React.FC = () => {
     pageSize: PAGE_SIZE,
     total: paginationData?.total_count ?? 0,
   });
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const debouncedGroupId = useDebouncedValue(groupId, 300);
+  const beginRequest = useRequestGuard();
 
   const loadAccounts = useCallback(async () => {
+    const isCurrent = beginRequest();
     setLoading(true);
     try {
       const params: Record<string, string | number> = {
@@ -128,18 +134,19 @@ export const PoolAdmin: React.FC = () => {
       };
       if (poolStatus) params.pool_status = poolStatus;
       if (provider) params.provider = provider;
-      if (groupId) params.group_id = groupId;
-      if (search) params.search = search;
+      if (debouncedGroupId) params.group_id = debouncedGroupId;
+      if (debouncedSearch) params.search = debouncedSearch;
 
       const res = await api.listPoolAdminAccounts(params);
+      if (!isCurrent()) return;
       setAccounts(res.accounts);
       setPaginationData(res.pagination);
     } catch (err: unknown) {
-      toast.error((err as { message?: string }).message || "加载失败");
+      if (isCurrent()) toast.error((err as { message?: string }).message || "加载失败");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pagination.page, poolStatus, provider, groupId, search]);
+  }, [beginRequest, pagination.page, poolStatus, provider, debouncedGroupId, debouncedSearch]);
 
   useEffect(() => {
     loadAccounts();
