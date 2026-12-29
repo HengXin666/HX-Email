@@ -81,3 +81,32 @@ test("sendDebugEmail posts to the selected usable email route", async () => {
   );
   expect(result.code).toBe("sent");
 });
+
+test("listEmailAccounts asks for the brief view and fetches the remaining pages in parallel", async () => {
+  const urls: string[] = [];
+  const row = (id: number) => ({
+    id,
+    provider: "custom",
+    primary_address: `u${id}@x.com`,
+    display_name: "",
+    status: "active",
+    usable_emails: [{ id, address: `u${id}@x.com`, label: "", kind: "primary", status: "active" }],
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      urls.push(url);
+      const page = Number(new URL(url, "http://h").searchParams.get("page"));
+      const ids = page === 1 ? Array.from({ length: 1000 }, (_, i) => i + 1) : [1001, 1002];
+      return Response.json({ accounts: ids.map(row), pagination: { total_count: 1002 } });
+    }),
+  );
+
+  const accounts = await emailsApi.listEmailAccounts();
+
+  expect(urls).toHaveLength(2);
+  expect(urls[0]).toContain("view=brief");
+  expect(urls[0]).toContain("page_size=1000");
+  expect(accounts).toHaveLength(1002);
+  expect(accounts[1001].primary_usable_email?.email_account_id).toBe(1002);
+});

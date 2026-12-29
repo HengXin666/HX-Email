@@ -1,5 +1,7 @@
 import { Button } from "@hx/ui/ui/button";
-import React, { useState } from "react";
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import type React from "react";
+import { useState } from "react";
 
 /** Scopes a router key can hold; order and wording follow docs/messaging-router.md 8.3. */
 const ROUTER_SCOPES: { value: string; label: string }[] = [
@@ -36,15 +38,14 @@ export function ScopePicker({ value, onChange, idPrefix }: PickerProps): React.R
         <label
           key={item.value}
           htmlFor={`${idPrefix}-${item.value}`}
-          className="flex items-center gap-1 text-xs text-gh-text-secondary"
+          className="flex items-center gap-1.5 text-xs text-muted-foreground"
         >
-          <input
+          <Checkbox
             id={`${idPrefix}-${item.value}`}
-            type="checkbox"
             checked={value.includes(item.value)}
-            onChange={() => toggle(item.value)}
+            onCheckedChange={() => toggle(item.value)}
           />
-          <code className="font-mono">{item.value}</code>
+          <code className="font-mono text-foreground">{item.value}</code>
           <span>{item.label}</span>
         </label>
       ))}
@@ -66,16 +67,17 @@ export function KeyScopeEditor({ keyId, scopes, onSave }: EditorProps): React.Re
     return (
       <span className="flex items-center gap-2">
         <span data-testid={`scopes-${keyId}`}>{scopes.join(" ") || "无权限"}</span>
-        <button
-          type="button"
-          className="text-gh-accent hover:underline"
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto px-0 text-xs"
           onClick={() => {
             setDraft(scopes);
             setEditing(true);
           }}
         >
           改权限
-        </button>
+        </Button>
       </span>
     );
   }
@@ -85,7 +87,6 @@ export function KeyScopeEditor({ keyId, scopes, onSave }: EditorProps): React.Re
       <span className="flex gap-2">
         <Button
           size="sm"
-          variant="default"
           disabled={draft.length === 0}
           onClick={async () => {
             await onSave(keyId, draft);

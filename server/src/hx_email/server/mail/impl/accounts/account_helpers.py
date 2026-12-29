@@ -234,10 +234,11 @@ def list_email_accounts_enhanced(
     tag_ids: list[int] | None = None,
     min_age_days: int | None = None,
     max_age_days: int | None = None,
+    max_page_size: int = 200,
 ) -> AccountPage:
     """Enhanced listing with pagination, filtering, and sorting."""
     page = max(page, 1)
-    page_size = min(max(page_size, 1), 200)
+    page_size = min(max(page_size, 1), max_page_size)
     query, params = _build_enhanced_query(
         user_id,
         group_id=group_id,

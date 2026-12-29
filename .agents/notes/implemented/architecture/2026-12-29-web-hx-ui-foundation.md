@@ -22,10 +22,12 @@ Tailwind 3 配置里的 GitHub 暗色 hex, 只有暗色. 用户的前端规则�
   `ThemeProvider` + `themeScript` (vite 插件注入 head) + `<Toaster />`, toast 直接用 `sonner`
 - 删掉 `components/ui/*`, 调用方一次性改用 `@hx/ui/ui/<name>`: Button, Card, Input + Field,
   Badge, Dialog, Checkbox, ConfirmDialog, PaginationBar, Spin, Empty; 侧栏用 `@hx/ui/ui/sidebar`
-- 只在调用方形状必须时留薄适配: `OptionSelect` (选项数组 + 空串值, Radix 不收空串),
+- 只在调用方形状必须时留薄适配: `OptionSelect` (选项数组 + 空串值, Radix 不收空串; 触发器带
+  `min-w-0`, 否则在 `Field` 的 grid 里被长标签撑出卡片, 390 宽的发送邮件页实测溢出),
   `tint` (调用方给的强调色转徽章样式). 不新写组件; HX-UI 缺的件 (页头 `Topbar`) 保留最小实现,
   报给 HX-UI 补
-- 旧页面的 `gh-*` 类名由 `index.css` 的 `@theme inline` 映射到 HX-UI 令牌 (过渡桥), 页面逐个迁移完即删
+- 迁移期间旧页面的 `gh-*` 类名由 `index.css` 的 `@theme inline` 映射到 HX-UI 令牌 (过渡桥); 页面全部迁完后
+  映射已删, 不再新增 `gh-*` 类
 
 ## Alternatives considered
 
@@ -38,5 +40,5 @@ Tailwind 3 配置里的 GitHub 暗色 hex, 只有暗色. 用户的前端规则�
 
 ## Consequences
 
-亮暗主题可切换 (侧栏 ThemeToggle), 全站颜色来自 HX-UI 令牌. CSS 体积变大, 因为 `@hx/ui/tailwind.css`
-让 Tailwind 扫描整个包. 卡片 (`Card`) 调用方带 `block py-0` 保住原排版, 页面迁移时再去掉
+亮暗主题可切换 (侧栏 ThemeToggle), 全站颜色来自 HX-UI 令牌. CSS 体积比基线大 (令牌与组件类名),
+Tailwind 只扫打进包的 @hx/ui 模块, 见 `2026-12-29-web-css-hx-ui-sources.md`. 卡片 (`Card`) 调用方带 `block py-0` 保住原排版, 页面迁移时再去掉

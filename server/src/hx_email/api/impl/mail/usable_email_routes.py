@@ -39,6 +39,10 @@ from hx_email.server.mail.verification import (
     read_verification,
 )
 
+# 分页上限; 不带 limit 的旧调用最多给 HARD_CAP 条并标 truncated
+USABLE_EMAILS_MAX_LIMIT: int = 1000
+USABLE_EMAILS_HARD_CAP: int = 10_000
+
 
 # limit 1..200, offset >= 0, 与 refresh-logs 一致
 # 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-list-limit-bounds.md
@@ -63,15 +67,18 @@ def register_usable_email_routes(
         authorization: Annotated[str | None, Header()] = None,
         sort_by: str | None = None,
         sort_order: str | None = None,
-    ) -> dict[str, list[dict[str, object]]]:
+        limit: Annotated[int | None, Query(ge=1, le=USABLE_EMAILS_MAX_LIMIT)] = None,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> dict[str, object]:
         user = require_user(settings, authorization)
-        items = [
-            serialize_usable_email(email)
-            for email in list_usable_emails(
-                settings, user.id, sort_by=sort_by, sort_order=sort_order
-            )
-        ]
-        return {"usable_emails": enrich_fetch_account_info(settings, user.id, items)}
+        rows = list_usable_emails(settings, user.id, sort_by=sort_by, sort_order=sort_order)
+        end: int = offset + (limit or USABLE_EMAILS_HARD_CAP)
+        items = [serialize_usable_email(email) for email in rows[offset:end]]
+        return {
+            "usable_emails": enrich_fetch_account_info(settings, user.id, items),
+            "total": len(rows),
+            "truncated": limit is None and len(rows) > end,
+        }
 
     @router.get("/usable-emails/{usable_email_id}")
     def get_usable_email_detail(

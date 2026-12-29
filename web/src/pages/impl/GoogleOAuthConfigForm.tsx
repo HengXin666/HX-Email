@@ -119,9 +119,9 @@ export function GoogleOAuthConfigForm({ onConfigReady }: GoogleOAuthConfigFormPr
         />
       </Field>
       <div className="flex items-center justify-between gap-2 pt-1">
-        <span className="inline-flex items-center gap-1 text-[11px] text-gh-text-secondary">
+        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
           {hasSavedConfig ? (
-            <IconCheck size={11} className="text-gh-success" />
+            <IconCheck size={11} className="text-success" />
           ) : (
             <IconSettings size={11} />
           )}

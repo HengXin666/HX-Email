@@ -1,10 +1,11 @@
-import { useEffect } from "react";
 import { api } from "../api/client";
 import type { MailNotification } from "../types";
+import { useVisiblePolling } from "./useVisiblePolling";
 
 const ENABLED_KEY = "hx_browser_notify_enabled";
 const CURSOR_KEY = "hx_notify_since_id";
 const NOTIFY_POLL_INTERVAL_MS = 30_000;
+const NOTIFY_HIDDEN_INTERVAL_MS = 120_000;
 
 export function isBrowserNotifyEnabled(): boolean {
   try {
@@ -65,12 +66,13 @@ export async function pollOnce(userId?: number): Promise<void> {
  * Poll the new-mail feed while logged in and surface browser notifications.
  * The first poll only initializes the server-side cursor (no flood of old mail);
  * per-email / per-group muting is applied server-side.
+ * 后台标签页正是通知的用处, 所以隐藏时放慢而不是停.
  */
 export function useBrowserNotifications(active: boolean, userId?: number): void {
-  useEffect(() => {
-    if (!active) return;
-    void pollOnce(userId);
-    const timer = window.setInterval(() => void pollOnce(userId), NOTIFY_POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [active, userId]);
+  useVisiblePolling(() => void pollOnce(userId), {
+    intervalMs: NOTIFY_POLL_INTERVAL_MS,
+    hiddenIntervalMs: NOTIFY_HIDDEN_INTERVAL_MS,
+    immediate: true,
+    active,
+  });
 }

@@ -77,6 +77,11 @@ def register_auth_routes(router: APIRouter, settings: Settings) -> None:
             "user": {"id": user.id, "username": user.username, "is_admin": user.is_admin},
         }
 
+    @router.get("/auth/me")
+    def get_me(authorization: Annotated[str | None, Header()] = None) -> dict[str, object]:
+        user = require_user(settings, authorization)
+        return {"id": user.id, "username": user.username, "is_admin": user.is_admin}
+
     @router.put("/auth/me/credentials")
     def update_my_credentials(
         credentials: Credentials,

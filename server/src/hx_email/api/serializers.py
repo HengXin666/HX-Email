@@ -207,3 +207,33 @@ def serialize_batch_email_page(page: dict[str, object]) -> dict[str, object]:
     if not isinstance(results, list):
         return page
     return {**page, "results": [serialize_message_page(item, "emails") for item in results]}
+
+
+def serialize_email_account_brief(account: EmailAccount) -> dict[str, object]:
+    """列表视图: 不含凭证与 IMAP 连接字段, 别名只留地址级字段; 详情走 GET /email-accounts/{id}."""
+    return {
+        "id": account.id,
+        "provider": account.provider,
+        "primary_address": account.primary_address,
+        "display_name": account.display_name,
+        "status": account.status,
+        "has_imap_password": bool(effective_imap_password(account)),
+        "has_refresh_token": bool(account.refresh_token),
+        "group_id": account.group_id,
+        "remark": account.remark,
+        "telegram_enabled": account.telegram_enabled,
+        "last_refresh_at": account.last_refresh_at,
+        "created_at": account.created_at,
+        "last_fetch_at": account.last_fetch_at,
+        "refresh_failed_at": account.refresh_failed_at,
+        "usable_emails": [
+            {
+                "id": usable_email.id,
+                "address": usable_email.address,
+                "label": usable_email.label,
+                "kind": usable_email.kind,
+                "status": usable_email.status,
+            }
+            for usable_email in account.usable_emails
+        ],
+    }

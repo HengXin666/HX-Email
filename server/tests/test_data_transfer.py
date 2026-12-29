@@ -196,7 +196,7 @@ def test_import_with_dangling_references_returns_422_and_imports_nothing(tmp_pat
     assert "tag" in response.json()["detail"]
     # 失败的导入必须整体回滚, 不留下半套数据
     workbench = client.get("/api/v1/usable-emails", headers=headers)
-    assert workbench.json() == {"usable_emails": []}
+    assert workbench.json() == {"usable_emails": [], "total": 0, "truncated": False}
 
 
 def test_import_uses_system_group_defaults_when_api_payload_omits_options(tmp_path) -> None:

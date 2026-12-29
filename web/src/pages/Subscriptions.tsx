@@ -1,13 +1,17 @@
+import { Alert, AlertAction, AlertDescription } from "@hx/ui/ui/alert";
 import { Badge } from "@hx/ui/ui/badge";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@hx/ui/ui/card";
 import { Checkbox } from "@hx/ui/ui/checkbox";
+import { CopyField } from "@hx/ui/ui/copy-field";
 import { Field } from "@hx/ui/ui/field";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import type React from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../api/client";
 import type { SubscriptionSocket } from "../api/endpoints/router_hub";
-import { IconActivity, IconPause, IconPlay, IconRefresh, IconTrash } from "../components/icons";
+import { IconRefresh } from "../components/icons";
 import { Topbar } from "../components/layout";
 import { OptionSelect } from "../components/OptionSelect";
 import type {
@@ -17,17 +21,14 @@ import type {
   RouterSource,
   RouterSubscription,
 } from "../types/messaging";
-import { tint } from "../utils/tint";
 import { SubscriptionCreateForm } from "./impl/SubscriptionCreateForm";
 import { SubscriptionIntegration } from "./impl/SubscriptionIntegration";
-import { describeDelivery, describeFilter } from "./impl/subscription_snippets";
+import { SubscriptionList } from "./impl/SubscriptionList";
 import { WebhookPanel } from "./impl/WebhookPanel";
+import { errorText } from "./messaging/error_text";
 
 const MAX_LIVE = 50;
 type Transport = "sse" | "ws";
-
-const message = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback;
 
 const CLOSE_REASON: Record<number, string> = {
   4401: "WebSocket 未授权",
@@ -35,12 +36,30 @@ const CLOSE_REASON: Record<number, string> = {
   4409: "订阅已暂停",
 };
 
-/** Persistent subscriptions on the router hub: create, watch live, ack, push, integrate. */
+const SUB_PARAM = "sub";
+
+/**
+ * Persistent subscriptions on the router hub: create, watch live, ack, push, integrate; 选中订阅在 ?sub=
+ */
 export const Subscriptions: React.FC = () => {
   const [items, setItems] = useState<RouterSubscription[]>([]);
   const [sources, setSources] = useState<RouterSource[]>([]);
   const [stats, setStats] = useState<RouterHubStats | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const selectedId = Number(params.get(SUB_PARAM)) || null;
+  const setSelectedId = useCallback(
+    (id: number | null) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (id === null) next.delete(SUB_PARAM);
+          else next.set(SUB_PARAM, String(id));
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
   const [secret, setSecret] = useState<{ id: number; value: string } | null>(null);
   const [live, setLive] = useState<RouterEvent[]>([]);
   const [lastCursor, setLastCursor] = useState("");
@@ -61,7 +80,7 @@ export const Subscriptions: React.FC = () => {
       setSources(srcs.sources);
       setStats(hub);
     } catch (error) {
-      toast.error(message(error, "读取订阅失败"));
+      toast.error(errorText(error, "读取订阅失败"));
     }
   }, []);
 
@@ -124,7 +143,7 @@ export const Subscriptions: React.FC = () => {
         autoAck,
       )
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) toast.error(message(error, "订阅流已断开"));
+        if (!controller.signal.aborted) toast.error(errorText(error, "订阅流已断开"));
       })
       .finally(() => {
         if (abortRef.current === controller) setWatching(false);
@@ -148,7 +167,7 @@ export const Subscriptions: React.FC = () => {
       if (item.id === selectedId) stopWatching();
       await load();
     } catch (error) {
-      toast.error(message(error, "更新失败"));
+      toast.error(errorText(error, "更新失败"));
     }
   };
 
@@ -161,7 +180,7 @@ export const Subscriptions: React.FC = () => {
       }
       await load();
     } catch (error) {
-      toast.error(message(error, "删除失败"));
+      toast.error(errorText(error, "删除失败"));
     }
   };
 
@@ -176,38 +195,33 @@ export const Subscriptions: React.FC = () => {
       toast.success("已确认到最新一条");
       await load();
     } catch (error) {
-      toast.error(message(error, "确认失败"));
+      toast.error(errorText(error, "确认失败"));
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <Topbar
         title="消息订阅"
         subtitle="持久订阅 QQ / GitHub 消息：长轮询、SSE、WebSocket 拉取，或 Webhook 推送"
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()}>
-            {<IconRefresh size={12} />}
+            <IconRefresh size={12} />
             刷新
           </Button>
         }
       />
       <div className="flex-1 overflow-auto">
-        <div className="max-w-6xl mx-auto p-6 space-y-5">
-          <div
-            className="flex flex-wrap gap-3 text-xs text-gh-text-secondary"
-            data-testid="hub-stats"
-          >
-            <Badge variant="outline" style={tint("#58a6ff")}>
-              <IconActivity size={12} /> 正在等待 {stats?.waiting ?? 0}
+        <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+          <div className="flex flex-wrap gap-2" data-testid="hub-stats">
+            <Badge variant="outline" dot="info" live={(stats?.waiting ?? 0) > 0}>
+              正在等待 {stats?.waiting ?? 0}
             </Badge>
-            <Badge variant="outline" style={tint("#3fb950")}>
+            <Badge variant="outline" dot="success">
               已分发 {stats?.published ?? 0} 条
             </Badge>
-            <Badge variant="outline" style={tint("#a371f7")}>
-              订阅 {items.length}
-            </Badge>
-            <Badge variant="outline" style={tint("#d29922")}>
+            <Badge variant="outline">订阅 {items.length}</Badge>
+            <Badge variant="outline" dot="warning">
               Webhook {stats?.webhook_subscriptions ?? 0}
             </Badge>
           </div>
@@ -223,105 +237,42 @@ export const Subscriptions: React.FC = () => {
           />
 
           {secret && (
-            <Card className="block py-0 p-3 border-gh-success/40">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-gh-text-secondary">
-                  订阅 #{secret.id} 的 Webhook 密钥，只显示这一次：
-                </span>
-                <code
-                  className="font-mono text-gh-text break-all flex-1"
+            <Alert variant="success">
+              <AlertDescription className="space-y-2">
+                <span>订阅 #{secret.id} 的 Webhook 密钥，只显示这一次：</span>
+                <CopyField
+                  aria-label={`订阅 #${secret.id} 的 Webhook 密钥`}
+                  value={secret.value}
+                  size="sm"
                   data-testid="webhook-secret"
-                >
-                  {secret.value}
-                </code>
+                />
+              </AlertDescription>
+              <AlertAction>
                 <Button size="sm" variant="ghost" onClick={() => setSecret(null)}>
                   我已保存
                 </Button>
-              </div>
-            </Card>
+              </AlertAction>
+            </Alert>
           )}
 
-          <div className="grid lg:grid-cols-2 gap-5">
-            <Card className="block py-0 p-0 overflow-hidden">
-              {items.length === 0 ? (
-                <p className="p-6 text-sm text-gh-text-secondary">还没有订阅。</p>
-              ) : (
-                <ul className="divide-y divide-gh-border">
-                  {items.map((item) => (
-                    <li
-                      key={item.id}
-                      className={`p-3 ${item.id === selectedId ? "bg-gh-accent/5" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className="w-full text-left"
-                        onClick={() => setSelectedId(item.id)}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-gh-text">
-                            #{item.id} {item.name || "未命名"}
-                          </span>
-                          <Badge
-                            variant="outline"
-                            style={tint(item.status === "active" ? "#3fb950" : "#d29922")}
-                          >
-                            {item.status === "active" ? "运行中" : "已暂停"}
-                          </Badge>
-                          {item.delivery === "webhook" && (
-                            <Badge variant="outline" style={tint("#d29922")}>
-                              Webhook
-                            </Badge>
-                          )}
-                          <span className="flex-1" />
-                          <Badge variant="outline" style={tint("#58a6ff")}>
-                            积压 {item.backlog ?? 0}
-                            {item.backlog_capped ? "+" : ""}
-                          </Badge>
-                        </div>
-                        <code className="block text-xs font-mono text-gh-text-secondary mt-1">
-                          {item.address || item.source}
-                        </code>
-                        <div className="text-xs text-gh-text-muted mt-1">
-                          {describeFilter(item.filter)} · {describeDelivery(item)}
-                        </div>
-                      </button>
-                      <div className="flex gap-2 mt-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={item.status !== "active"}
-                          onClick={() => {
-                            setSelectedId(item.id);
-                            startWatching(item.id);
-                          }}
-                        >
-                          {<IconActivity size={12} />}
-                          实时查看
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => toggle(item)}>
-                          {item.status === "active" ? (
-                            <IconPause size={12} />
-                          ) : (
-                            <IconPlay size={12} />
-                          )}
-                          {item.status === "active" ? "暂停" : "恢复"}
-                        </Button>
-                        <Button size="sm" variant="destructive" onClick={() => remove(item)}>
-                          {<IconTrash size={12} />}
-                          删除
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <SubscriptionList
+              items={items}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onWatch={(id) => {
+                setSelectedId(id);
+                startWatching(id);
+              }}
+              onToggle={(item) => void toggle(item)}
+              onRemove={remove}
+            />
 
-            <Card className="block py-0 p-4 space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold text-gh-text flex-1">
+            <Card className="gap-3 py-4">
+              <CardHeader className="flex flex-wrap items-center gap-2 px-4">
+                <CardTitle className="min-w-40 flex-1 text-sm">
                   实时事件 {selected ? `· #${selected.id}` : ""}
-                </h3>
+                </CardTitle>
                 <OptionSelect
                   value={transport}
                   onChange={(value) => {
@@ -357,32 +308,36 @@ export const Subscriptions: React.FC = () => {
                 <Button size="sm" variant="secondary" disabled={!lastCursor} onClick={ackLatest}>
                   确认到最新
                 </Button>
-              </div>
-              {live.length === 0 ? (
-                <p className="text-xs text-gh-text-secondary">
-                  {watching ? "已连接，等待新消息…" : "选一个订阅点“实时查看”。"}
-                </p>
-              ) : (
-                <ul className="space-y-2 max-h-96 overflow-auto" data-testid="live-events">
-                  {live.map((event) => (
-                    <li key={event.cursor} className="rounded-md border border-gh-border p-2">
-                      <div className="flex gap-2 text-[11px] text-gh-text-muted">
-                        <span>{event.kind || event.platform}</span>
-                        <code className="font-mono truncate flex-1">
-                          {event.address || event.session}
-                        </code>
-                        <span>{event.occurred_at}</span>
-                      </div>
-                      <div className="text-sm text-gh-text mt-1 break-words">
-                        <span className="text-gh-accent">
-                          {event.sender.name || event.sender.id}
-                        </span>
-                        ：{event.text}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              </CardHeader>
+              <CardContent className="px-4">
+                {live.length === 0 ? (
+                  <p className="text-xs text-muted-foreground" aria-live="polite">
+                    {watching ? "已连接，等待新消息…" : "选一个订阅点“实时查看”。"}
+                  </p>
+                ) : (
+                  <ul
+                    className="max-h-96 space-y-2 overflow-auto"
+                    data-testid="live-events"
+                    aria-live="polite"
+                  >
+                    {live.map((event) => (
+                      <li key={event.cursor} className="rounded-md border p-2">
+                        <div className="flex gap-2 text-[11px] text-muted-foreground">
+                          <span>{event.kind || event.platform}</span>
+                          <code className="flex-1 truncate font-mono">
+                            {event.address || event.session}
+                          </code>
+                          <span>{event.occurred_at}</span>
+                        </div>
+                        <div className="mt-1 break-words text-sm text-foreground">
+                          <span className="text-brand">{event.sender.name || event.sender.id}</span>
+                          ：{event.text}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
             </Card>
           </div>
 

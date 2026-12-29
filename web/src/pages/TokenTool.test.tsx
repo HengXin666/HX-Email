@@ -2,8 +2,16 @@ import { ThemeProvider } from "@hx/ui/theme";
 import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 import { TokenTool } from "./TokenTool";
+
+// jsdom 没有 ResizeObserver, ToggleGroup 的滑块要用
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
 
 const getGoogleOAuthConfig = vi.fn();
 const getTokenToolConfig = vi.fn();
@@ -19,6 +27,9 @@ const patrolPause = vi.fn();
 const patrolResume = vi.fn();
 const patrolStop = vi.fn();
 const subscribePatrol = vi.fn();
+const prepareTokenTool = vi.fn();
+const exchangeTokenTool = vi.fn();
+const saveTokenTool = vi.fn();
 const refreshAccounts = vi.fn();
 const refreshEmails = vi.fn();
 
@@ -37,6 +48,9 @@ vi.mock("../api/client", () => ({
     patrolPause: (...args: unknown[]) => patrolPause(...args),
     patrolResume: (...args: unknown[]) => patrolResume(...args),
     patrolStop: (...args: unknown[]) => patrolStop(...args),
+    prepareTokenTool: (...args: unknown[]) => prepareTokenTool(...args),
+    exchangeTokenTool: (...args: unknown[]) => exchangeTokenTool(...args),
+    saveTokenTool: (...args: unknown[]) => saveTokenTool(...args),
   },
   subscribePatrol: (...args: unknown[]) => subscribePatrol(...args),
 }));
@@ -137,17 +151,19 @@ beforeEach(() => {
 
 test("token tool restores Google provider and shows the aligned guide", async () => {
   render(
-    <ThemeProvider>
-      <TokenTool />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter>
+      <ThemeProvider>
+        <TokenTool />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
 
   expect(await screen.findByText("Google 一键授权流程")).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "OAuth 服务商" })).toHaveTextContent("Google Gmail");
   expect(screen.getByText("自动持久化")).toBeInTheDocument();
 
-  fireEvent.click(screen.getByText("页面 Token").closest("button") as HTMLButtonElement);
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "页面 Token" }));
   expect(await screen.findByText("Google OAuth 一键授权")).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Gmail 账号" })).toHaveTextContent("owner@gmail.com");
   expect(getGoogleOAuthConfig).toHaveBeenCalled();
@@ -158,10 +174,12 @@ test("creating a Gmail account authorizes without typing an email and refreshes 
   listTokenToolAccounts.mockResolvedValue([]);
 
   render(
-    <ThemeProvider>
-      <TokenTool />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter>
+      <ThemeProvider>
+        <TokenTool />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
 
   const generateButton = await screen.findByRole("button", { name: "生成授权链接" });
@@ -190,13 +208,15 @@ test("account-stats tab follows the selected provider from the dropdown", async 
   window.localStorage.setItem("hx_token_tool_provider", "microsoft");
   window.localStorage.setItem("hx_token_tool_active_tab", "guide");
   render(
-    <ThemeProvider>
-      <TokenTool />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter>
+      <ThemeProvider>
+        <TokenTool />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
 
-  fireEvent.click(screen.getByText("账号统计"));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "账号统计" }));
   expect(await screen.findByText("凭证概览")).toBeInTheDocument();
   // 统计请求带上当前服务商 (microsoft)
   await waitFor(() => expect(getAccountStats).toHaveBeenCalledWith("microsoft"));
@@ -244,19 +264,21 @@ test("round-rate chart only plots patrol rounds and labels hover by cruise time"
   window.localStorage.setItem("hx_token_tool_active_tab", "guide");
 
   render(
-    <ThemeProvider>
-      <TokenTool />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter>
+      <ThemeProvider>
+        <TokenTool />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
 
-  fireEvent.click(screen.getByText("账号统计"));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "账号统计" }));
   expect(await screen.findByText("每次巡航成功率（近 30 次巡航）")).toBeInTheDocument();
 
   // 横轴刻度: 12 轮 > 8 → 取 前/中/末 三个时间标签, 必须互不相同 (每次巡航时间点)
   const chartCard = screen
     .getByText("每次巡航成功率（近 30 次巡航）")
-    .closest("div") as HTMLElement;
+    .closest('[data-slot="card"]') as HTMLElement;
   // 刻度容器在绘图区下方: 取全部 3 个时间标签
   const axisRow = chartCard.querySelector(".mt-1.flex");
   expect(axisRow).not.toBeNull();
@@ -280,4 +302,48 @@ test("round-rate chart only plots patrol rounds and labels hover by cruise time"
   } finally {
     Element.prototype.getBoundingClientRect = originalRect;
   }
+});
+
+test("microsoft page-token flow comes from the query string and keeps offline_access", async () => {
+  listTokenToolAccounts.mockResolvedValue([
+    { id: 3, email: "me@outlook.com", status: "active", provider: "outlook" },
+  ]);
+  prepareTokenTool.mockResolvedValue({
+    authorize_url: "https://login.microsoftonline.com/authorize?x=1",
+    state: "st-1",
+  });
+  exchangeTokenTool.mockResolvedValue({ client_id: "cid", refresh_token: "rt-123" });
+  saveTokenTool.mockResolvedValue({ account_id: 3, email: "me@outlook.com" });
+
+  render(
+    <MemoryRouter initialEntries={["/token-tool?provider=microsoft&tab=page-token"]}>
+      <ThemeProvider>
+        <TokenTool />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByText("OAuth 配置")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "添加 scope" }), {
+    target: { value: "User.Read" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "添加" }));
+  expect(screen.getByRole("button", { name: "移除 User.Read" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "移除 offline_access" })).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "生成授权链接" }));
+  expect(
+    await screen.findByDisplayValue("https://login.microsoftonline.com/authorize?x=1"),
+  ).toBeInTheDocument();
+  expect(prepareTokenTool.mock.calls[0]?.[0].scope).toContain("offline_access");
+
+  fireEvent.change(screen.getByRole("textbox", { name: "回调 URL" }), {
+    target: { value: "http://localhost/token-tool/callback?code=c&state=st-1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "换取 refresh_token" }));
+  expect(await screen.findByDisplayValue("rt-123")).toBeInTheDocument();
+  expect(exchangeTokenTool).toHaveBeenCalledWith({
+    callback_url: "http://localhost/token-tool/callback?code=c&state=st-1",
+  });
 });

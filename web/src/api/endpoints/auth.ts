@@ -14,6 +14,8 @@ export const authApi = {
       body: JSON.stringify({ username, password }),
     }),
 
+  getMe: () => request<User>("/auth/me"),
+
   logout: () => request<void>("/auth/logout", { method: "POST" }),
 
   updateCredentials: (username: string, password: string) =>

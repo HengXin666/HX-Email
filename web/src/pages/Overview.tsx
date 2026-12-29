@@ -3,12 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../api/client";
 import { Topbar } from "../components/layout";
+import { useVisiblePolling } from "../hooks/useVisiblePolling";
 import { useApp } from "../store/AppContext";
 import type { ActivityStats, LatestMailMessage, PoolStats, VerificationStats } from "../types";
 import { OverviewWorkbench } from "./impl/OverviewWorkbench";
 
 const LATEST_MAIL_REFRESH_MS = 30_000;
 
+/**
+ * 冷启动不重复拉 overview, 最新邮件只在可见时轮询
+ * .agents/notes/implemented/bug-fix/2026-12-29-overview-single-fetch-visible-polling.md
+ */
 export const Overview: React.FC = () => {
   const { overview, emails, groups, platforms, accounts, refreshOverview } = useApp();
   const navigate = useNavigate();
@@ -18,10 +23,6 @@ export const Overview: React.FC = () => {
   const [activityStats, setActivityStats] = useState<ActivityStats | null>(null);
   const [latestMessages, setLatestMessages] = useState<LatestMailMessage[]>([]);
   const [statsLoading, setStatsLoading] = useState(false);
-
-  useEffect(() => {
-    refreshOverview();
-  }, [refreshOverview]);
 
   const loadExtraStats = useCallback(async (): Promise<void> => {
     setStatsLoading(true);
@@ -43,19 +44,27 @@ export const Overview: React.FC = () => {
     }
   }, []);
 
+  const refreshLatestMessages = useCallback((): void => {
+    void api
+      .getLatestMessages(20)
+      .then(setLatestMessages)
+      .catch(() => undefined);
+  }, []);
+
+  const handleRefresh = useCallback(async (): Promise<void> => {
+    await Promise.all([loadExtraStats(), refreshOverview()]);
+  }, [loadExtraStats, refreshOverview]);
+
+  // 上下文启动时不拉 overview, 每次挂载由本页拉一次 (F-PF-08)
   useEffect(() => {
-    loadExtraStats();
-  }, [loadExtraStats]);
+    void refreshOverview();
+  }, [refreshOverview]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      void api
-        .getLatestMessages(20)
-        .then(setLatestMessages)
-        .catch(() => undefined);
-    }, LATEST_MAIL_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, []);
+    void loadExtraStats();
+  }, [loadExtraStats]);
+
+  useVisiblePolling(refreshLatestMessages, { intervalMs: LATEST_MAIL_REFRESH_MS });
 
   return (
     <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
@@ -71,7 +80,7 @@ export const Overview: React.FC = () => {
         activityStats={activityStats}
         latestMessages={latestMessages}
         statsLoading={statsLoading}
-        onRefreshStats={loadExtraStats}
+        onRefreshStats={handleRefresh}
         onNavigate={navigate}
       />
     </div>

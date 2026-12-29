@@ -11,15 +11,49 @@ import type {
 } from "../../types";
 import { request, requestText } from "../core";
 
+const ACCOUNTS_PAGE = 1000;
+const USABLE_EMAILS_PAGE = 1000;
+
+/**
+ * 首页拿到总数后, 其余页并行拉.
+ * .agents/notes/implemented/architecture/2026-12-29-account-list-brief-view.md
+ */
+async function fetchAllPages<T>(
+  pageSize: number,
+  load: (index: number) => Promise<{ items: T[]; total: number }>,
+): Promise<T[]> {
+  const first = await load(0);
+  const pages = Math.ceil(first.total / pageSize);
+  if (first.items.length < pageSize || pages <= 1) return first.items;
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => load(i + 1).then((p) => p.items)),
+  );
+  return first.items.concat(...rest);
+}
+
+// brief 行的别名只有地址级字段, 也不带 primary_usable_email
+function fromBriefAccount(account: EmailAccount): EmailAccount {
+  const usableEmails: UsableEmail[] = account.usable_emails.map((u) => ({
+    ...u,
+    email_account_id: account.id,
+  }));
+  return {
+    ...account,
+    usable_emails: usableEmails,
+    primary_usable_email: usableEmails.find((u) => u.kind === "primary"),
+  };
+}
+
 export const emailsApi = {
   // Usable Emails
-  listUsableEmails: (sortOrder?: "asc" | "desc") => {
-    const query = sortOrder
-      ? `?sort_by=created_at&sort_order=${encodeURIComponent(sortOrder)}`
-      : "";
-    return request<{ usable_emails: UsableEmail[] }>(`/usable-emails${query}`).then(
-      (r) => r.usable_emails,
-    );
+  listUsableEmails: (sortOrder?: "asc" | "desc"): Promise<UsableEmail[]> => {
+    const sort = sortOrder ? `&sort_by=created_at&sort_order=${encodeURIComponent(sortOrder)}` : "";
+    return fetchAllPages(USABLE_EMAILS_PAGE, async (index) => {
+      const r = await request<{ usable_emails: UsableEmail[]; total?: number }>(
+        `/usable-emails?limit=${USABLE_EMAILS_PAGE}&offset=${index * USABLE_EMAILS_PAGE}${sort}`,
+      );
+      return { items: r.usable_emails, total: r.total ?? r.usable_emails.length };
+    });
   },
 
   getUsableEmail: (id: number) => request<UsableEmail>(`/usable-emails/${id}`),
@@ -58,8 +92,8 @@ export const emailsApi = {
   readVerification: (id: number) =>
     request<VerificationReading>(`/usable-emails/${id}/verification/read`, { method: "POST" }),
 
-  verificationHistory: (id: number) =>
-    request<VerificationReading>(`/usable-emails/${id}/verification/history`),
+  verificationHistory: (id: number, signal?: AbortSignal) =>
+    request<VerificationReading>(`/usable-emails/${id}/verification/history`, { signal }),
 
   verificationState: (id: number) =>
     request<{
@@ -76,9 +110,10 @@ export const emailsApi = {
   },
 
   // Messages
-  getMessagesPage: (emailId: number, limit = 30, offset = 0) =>
+  getMessagesPage: (emailId: number, limit = 30, offset = 0, signal?: AbortSignal) =>
     request<EmailMessagesPage>(
       `/usable-emails/${emailId}/messages?limit=${limit}&offset=${offset}`,
+      { signal },
     ),
 
   getMessages: (emailId: number, limit = 100, offset = 0) =>
@@ -102,26 +137,20 @@ export const emailsApi = {
     }),
 
   // Email Accounts
-  listEmailAccounts: async (params: { min_age_days?: number; max_age_days?: number } = {}) => {
-    const qs = new URLSearchParams();
+  /** 列表走 view=brief: 不含凭证, 凭证与连接参数用 getEmailAccount 取. */
+  listEmailAccounts: (
+    params: { min_age_days?: number; max_age_days?: number } = {},
+  ): Promise<EmailAccount[]> => {
+    const qs = new URLSearchParams({ view: "brief", page_size: String(ACCOUNTS_PAGE) });
     if (params.min_age_days != null) qs.append("min_age_days", String(params.min_age_days));
     if (params.max_age_days != null) qs.append("max_age_days", String(params.max_age_days));
-    const base = `/email-accounts${qs.toString() ? `?${qs.toString()}` : ""}`;
-    // 列表默认 page_size=50, 服务端上限 200: 分页循环拉取全量, 避免统计只看到前 50 个
-    const pageSize = 200;
-    const all: EmailAccount[] = [];
-    let page = 1;
-    while (true) {
-      const sep = base.includes("?") ? "&" : "?";
-      const resp = await request<{
+    return fetchAllPages(ACCOUNTS_PAGE, async (index) => {
+      const r = await request<{
         accounts: EmailAccount[];
         pagination: { total_count: number };
-      }>(`${base}${sep}page=${page}&page_size=${pageSize}`);
-      all.push(...resp.accounts);
-      if (resp.accounts.length === 0 || all.length >= resp.pagination.total_count) break;
-      page += 1;
-    }
-    return all;
+      }>(`/email-accounts?${qs.toString()}&page=${index + 1}`);
+      return { items: r.accounts.map(fromBriefAccount), total: r.pagination.total_count };
+    });
   },
 
   createEmailAccount: (data: {

@@ -48,7 +48,10 @@ export const OptionSelect: React.FC<OptionSelectProps> = ({
       disabled={disabled}
       onValueChange={(next) => onChange(next === EMPTY_VALUE ? "" : next)}
     >
-      <SelectTrigger id={id} className={`w-full ${selectClassName ?? ""}`}>
+      <SelectTrigger
+        id={id}
+        className={`w-full min-w-0 *:data-[slot=select-value]:min-w-0 ${selectClassName ?? ""}`}
+      >
         {icon}
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>

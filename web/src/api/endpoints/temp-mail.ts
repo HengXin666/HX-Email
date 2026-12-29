@@ -1,7 +1,7 @@
 import type { TempCode, TempMessage, UsableEmail } from "../../types";
 import { request } from "../core";
 
-const TEMP_MAIL_REQUEST_OPTIONS: RequestInit = { cache: "no-store" };
+const noStore = (signal?: AbortSignal): RequestInit => ({ cache: "no-store", signal });
 
 export const tempMailApi = {
   createTempMail: (label: string) =>
@@ -13,20 +13,17 @@ export const tempMailApi = {
   archiveTempMail: (id: number) =>
     request<UsableEmail>(`/temp-mail/${id}/archive`, { method: "POST" }),
 
-  tempMessages: (id: number) =>
-    request<{ messages: TempMessage[] }>(
-      `/temp-mail/${id}/messages`,
-      TEMP_MAIL_REQUEST_OPTIONS,
-    ).then((r) => r.messages),
-
-  tempCodes: (id: number) =>
-    request<{ codes: TempCode[] }>(`/temp-mail/${id}/codes`, TEMP_MAIL_REQUEST_OPTIONS).then(
-      (r) => r.codes,
+  tempMessages: (id: number, signal?: AbortSignal) =>
+    request<{ messages: TempMessage[] }>(`/temp-mail/${id}/messages`, noStore(signal)).then(
+      (r) => r.messages,
     ),
 
-  tempLinks: (id: number) =>
+  tempCodes: (id: number, signal?: AbortSignal) =>
+    request<{ codes: TempCode[] }>(`/temp-mail/${id}/codes`, noStore(signal)).then((r) => r.codes),
+
+  tempLinks: (id: number, signal?: AbortSignal) =>
     request<{ links: Array<{ message_id: string; url: string }> }>(
       `/temp-mail/${id}/verification-links`,
-      TEMP_MAIL_REQUEST_OPTIONS,
+      noStore(signal),
     ).then((r) => r.links),
 };

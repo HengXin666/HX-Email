@@ -1,7 +1,8 @@
+import { Alert, AlertDescription } from "@hx/ui/ui/alert";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import { Empty, EmptyTitle } from "@hx/ui/ui/empty";
 import type React from "react";
-import { IconAlertTriangle, IconPlus } from "../../../components/icons";
+import { IconAlertTriangle, IconGlobe, IconPlus } from "../../../components/icons";
 import { OptionSelect } from "../../../components/OptionSelect";
 import {
   createUpstream,
@@ -14,7 +15,7 @@ import {
   type TempMailUpstream,
   usableDomainOptions,
 } from "../impl/temp_mail_upstreams";
-import { SectionHeader, SettingsTabFrame } from "../SettingsControls";
+import { SettingsSection } from "../SettingsControls";
 import type { SettingsTabProps } from "../types";
 import { TempMailUpstreamCard } from "./TempMailUpstreamCard";
 
@@ -43,13 +44,11 @@ export const TempMailSettingsTab: React.FC<SettingsTabProps> = ({
   };
 
   return (
-    <SettingsTabFrame tabKey="tempmail">
+    <>
       {upstreams.length === 0 && (
-        <Card className="block py-0 p-5">
-          <div className="rounded-md border border-gh-border bg-gh-canvas-inset px-3 py-8 text-center text-sm text-gh-text-secondary">
-            尚未添加 CF Worker 上游
-          </div>
-        </Card>
+        <Empty variant="outline" size="compact">
+          <EmptyTitle as="p">尚未添加 CF Worker 上游</EmptyTitle>
+        </Empty>
       )}
 
       {upstreams.map((upstream, index) => (
@@ -73,31 +72,30 @@ export const TempMailSettingsTab: React.FC<SettingsTabProps> = ({
         </Button>
       </div>
 
-      <Card className="block py-0 p-5">
-        <SectionHeader>默认域名</SectionHeader>
-        <div className="max-w-lg space-y-3">
-          {domainOptions.length > 0 ? (
-            <OptionSelect
-              label="默认域名"
-              value={currentDefault || domainOptions[0]?.domain || ""}
-              onChange={(value) => setSetting("cf_worker_default_domain", value)}
-              options={domainOptions.map((option) => ({
-                value: option.domain,
-                label: `${option.domain} · ${option.upstreamLabel}`,
-              }))}
-            />
-          ) : hasSyncedDomains ? (
-            <div className="flex items-start gap-2 rounded-md border border-gh-warning/40 bg-gh-warning/10 px-3 py-2 text-xs text-gh-warning">
-              <IconAlertTriangle size={14} className="mt-0.5 shrink-0" />
-              <span>所有域名都已被删除，新建临时邮箱会被拒绝；请恢复至少一个域名。</span>
-            </div>
-          ) : (
-            <div className="text-sm text-gh-text-secondary">
-              同步域名后可在这里选择默认域名；新建邮箱会交给提供该域名的上游。
-            </div>
-          )}
-        </div>
-      </Card>
-    </SettingsTabFrame>
+      <SettingsSection title="默认域名" icon={<IconGlobe size={14} />}>
+        {domainOptions.length > 0 ? (
+          <OptionSelect
+            label="默认域名"
+            value={currentDefault || domainOptions[0]?.domain || ""}
+            onChange={(value) => setSetting("cf_worker_default_domain", value)}
+            options={domainOptions.map((option) => ({
+              value: option.domain,
+              label: `${option.domain} · ${option.upstreamLabel}`,
+            }))}
+          />
+        ) : hasSyncedDomains ? (
+          <Alert variant="warning">
+            <IconAlertTriangle size={14} />
+            <AlertDescription className="text-xs">
+              所有域名都已被删除，新建临时邮箱会被拒绝；请恢复至少一个域名。
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            同步域名后可在这里选择默认域名；新建邮箱会交给提供该域名的上游。
+          </div>
+        )}
+      </SettingsSection>
+    </>
   );
 };

@@ -36,13 +36,13 @@ export const Privacy: React.FC<PrivacyProps> = ({ lang }) => {
       showFeaturesLink={false}
     >
       <main className="mx-auto max-w-[860px] px-6 py-12">
-        <h1 className="mb-2 text-[34px] text-gh-text">
+        <h1 className="mb-2 text-[34px] font-semibold">
           {lang === "zh" ? "隐私政策" : "Privacy Policy"}
         </h1>
-        <p className="mb-10 text-sm text-gh-text-muted">
+        <p className="mb-10 text-sm text-muted-foreground">
           {lang === "zh" ? "生效日期：2026 年 8 月 10 日" : "Effective date: August 10, 2026"}
         </p>
-        <div className="text-gh-text-muted">
+        <div className="text-muted-foreground">
           <LegalSections sections={sections} contactLabel={CONTACT_LABELS[lang]} />
         </div>
       </main>

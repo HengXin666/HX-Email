@@ -34,14 +34,15 @@ test("protects the workbench and recovers from a rejected login", async ({ page 
     element.scrollTop = element.scrollHeight;
   });
   await expect(page.getByText("所有邮箱的最新邮件", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "最新邮件", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "最新邮件", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "打开工作台", exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true);
 
   await page.goto("/settings");
-  await page.getByRole("button", { name: "自动化", exact: true }).click();
+  await page.getByRole("tab", { name: "自动化", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\?tab=automation$/);
   await expect(page.getByText("自动轮询", { exact: true })).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

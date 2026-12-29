@@ -51,6 +51,17 @@ class PlatformCandidate:
     source: str
 
 
+BINDING_SELECT = """
+    SELECT platform_bindings.id, platform_bindings.usable_email_id,
+           platform_bindings.status, platform_bindings.notes,
+           platforms.id AS platform_id, platforms.name AS platform_name
+    FROM platform_bindings
+    JOIN platforms ON platforms.id = platform_bindings.platform_id
+        AND platforms.user_id = platform_bindings.user_id
+    WHERE platform_bindings.user_id = ?
+"""
+
+
 def suggest_platform_candidates(sender: str, subject: str, body: str) -> list[PlatformCandidate]:
     _, address = parseaddr(sender)
     if "@" not in address:
@@ -191,19 +202,22 @@ def list_platform_bindings(
             return None
 
         rows = connection.execute(
-            """
-            SELECT platform_bindings.id, platform_bindings.usable_email_id,
-                   platform_bindings.status, platform_bindings.notes,
-                   platforms.id AS platform_id, platforms.name AS platform_name
-            FROM platform_bindings
-            JOIN platforms ON platforms.id = platform_bindings.platform_id
-                AND platforms.user_id = platform_bindings.user_id
-            WHERE platform_bindings.user_id = ? AND platform_bindings.usable_email_id = ?
-            ORDER BY platform_bindings.id
-            """,
+            f"{BINDING_SELECT} AND platform_bindings.usable_email_id = ?"
+            " ORDER BY platform_bindings.id",
             (user_id, usable_email_id),
         ).fetchall()
 
+    return [binding_from_row(row) for row in rows]
+
+
+def list_all_platform_bindings(settings: Settings, user_id: int) -> list[PlatformBinding]:
+    """一次取用户全部绑定, 平台页不再按邮箱逐个请求.
+    .agents/notes/implemented/bug-fix/2026-12-29-platform-bindings-batch.md
+    """
+    with connect(settings) as connection:
+        rows = connection.execute(
+            f"{BINDING_SELECT} ORDER BY platform_bindings.id", (user_id,)
+        ).fetchall()
     return [binding_from_row(row) for row in rows]
 
 

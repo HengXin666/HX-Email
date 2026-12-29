@@ -14,6 +14,7 @@ import type {
   RouterWebhookPing,
 } from "../../types/messaging";
 import { API_BASE, request } from "../core";
+import { formatApiError } from "../errors";
 
 const SUBS = "/router/subscriptions";
 
@@ -46,8 +47,8 @@ async function streamSubscription(
     signal,
   });
   if (!res.ok || !res.body) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || err?.detail || `订阅流打开失败 (${res.status})`);
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.error?.message || `订阅流打开失败：${formatApiError(res.status, err)}`);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

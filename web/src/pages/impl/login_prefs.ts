@@ -1,16 +1,16 @@
+/**
+ * 只记用户名; 密码从不落盘 (F-FE-04)
+ * .agents/notes/implemented/bug-fix/2026-12-29-login-never-stores-password.md
+ */
 export interface StoredLoginPrefs {
   username: string;
-  password: string;
-  rememberPassword: boolean;
-  autoLogin: boolean;
+  rememberUsername: boolean;
 }
 
-const DEFAULT_PREFS: StoredLoginPrefs = {
-  username: "",
-  password: "",
-  rememberPassword: false,
-  autoLogin: false,
-};
+const USERNAME_KEY = "hx_last_username";
+const REMEMBER_KEY = "hx_remember_username";
+// 旧版 "记住密码" 留下的明文密码与开关
+const LEGACY_KEYS = ["hx_password", "hx_remember_password"];
 
 function getStorageValue(key: string): string | null {
   try {
@@ -33,31 +33,20 @@ function removeStorageValue(key: string): void {
 }
 
 export function getStoredPrefs(): StoredLoginPrefs {
-  const rememberPassword = getStorageValue("hx_remember_password") === "true";
-  const autoLogin = getStorageValue("hx_auto_login") === "true";
-  const username = getStorageValue("hx_last_username") ?? DEFAULT_PREFS.username;
-  const storedPassword = getStorageValue("hx_password");
-
+  for (const key of LEGACY_KEYS) removeStorageValue(key);
+  const rememberUsername = getStorageValue(REMEMBER_KEY) !== "false";
   return {
-    username,
-    password: rememberPassword && storedPassword ? storedPassword : DEFAULT_PREFS.password,
-    rememberPassword,
-    autoLogin: autoLogin && rememberPassword && Boolean(storedPassword),
+    username: rememberUsername ? (getStorageValue(USERNAME_KEY) ?? "") : "",
+    rememberUsername,
   };
 }
 
-export function persistLoginPrefs(
-  username: string,
-  password: string,
-  rememberPassword: boolean,
-  autoLogin: boolean,
-): void {
-  setStorageValue("hx_last_username", username);
-  setStorageValue("hx_remember_password", String(rememberPassword));
-  setStorageValue("hx_auto_login", String(autoLogin && rememberPassword));
-  if (rememberPassword) {
-    setStorageValue("hx_password", password);
-  } else {
-    removeStorageValue("hx_password");
-  }
+export function persistLoginPrefs(username: string, rememberUsername: boolean): void {
+  setStorageValue(REMEMBER_KEY, String(rememberUsername));
+  if (rememberUsername) setStorageValue(USERNAME_KEY, username);
+  else removeStorageValue(USERNAME_KEY);
+}
+
+export function forgetStoredUsername(): void {
+  removeStorageValue(USERNAME_KEY);
 }
