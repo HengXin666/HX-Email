@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header, HTTPException, status
 
 from hx_email.api.dependencies import require_user
 from hx_email.api.schemas import EnabledToggle
+from hx_email.api.serializers import serialize_message_page
 from hx_email.config import Settings
 from hx_email.server.workspace.notifications import (
     list_latest_messages,
@@ -16,6 +17,8 @@ from hx_email.server.workspace.notifications import (
 )
 
 
+# 消息时间经 serialize_message_page 输出为 ISO 8601 + Z
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-30-message-times-utc-iso.md
 def register_notification_routes(router: APIRouter, settings: Settings) -> None:
     @router.get("/overview/latest-messages")
     def latest_messages(
@@ -23,7 +26,8 @@ def register_notification_routes(router: APIRouter, settings: Settings) -> None:
         authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, object]:
         user = require_user(settings, authorization)
-        return {"messages": list_latest_messages(settings, user.id, limit)}
+        page: dict[str, object] = {"messages": list_latest_messages(settings, user.id, limit)}
+        return serialize_message_page(page, "messages")
 
     @router.get("/notifications")
     def list_notifications(
@@ -32,7 +36,9 @@ def register_notification_routes(router: APIRouter, settings: Settings) -> None:
     ) -> dict[str, object]:
         """New-mail feed for browser notifications; since_id=-1 initializes the cursor."""
         user = require_user(settings, authorization)
-        return poll_notifications(settings, user.id, since_id)
+        return serialize_message_page(
+            poll_notifications(settings, user.id, since_id), "notifications"
+        )
 
     @router.put("/usable-emails/{usable_email_id}/notify")
     def toggle_email_notify(

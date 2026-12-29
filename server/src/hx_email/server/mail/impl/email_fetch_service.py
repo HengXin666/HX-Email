@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 # ── single-account fetch ──────────────────────────────────────────────────
 
 
+# 增量水位只取收件箱自己的 UID (垃圾箱是另一套 UID 空间)
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-30-inbox-uid-watermark-per-folder.md
 def fetch_and_store_for_account(
     settings: Settings,
     user_id: int,
@@ -82,7 +84,7 @@ def fetch_and_store_for_account(
 
     # Fetch from IMAP
     try:
-        latest_uid: str = get_latest_message_uid(settings, account_id)
+        latest_uid: str = get_latest_message_uid(settings, account_id, "inbox")
         raw_messages = read_refresh_messages(provider, account, latest_uid=latest_uid)
     except Exception as exc:
         error_msg = _format_fetch_error(account.provider, str(exc) or type(exc).__name__)

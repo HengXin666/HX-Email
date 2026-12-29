@@ -156,6 +156,6 @@ def test_refresh_fetches_inbox_and_junk(tmp_path) -> None:
     assert by_subject["Junk code"]["folder"] == "junk"
     # 按收信时间倒序 (时间顺序)
     assert [m["received_at"] for m in messages["messages"]] == [
-        "2026-06-25 10:02:00",
-        "2026-06-25 10:00:00",
+        "2026-06-25T10:02:00Z",
+        "2026-06-25T10:00:00Z",
     ]

@@ -1,3 +1,5 @@
+import re
+
 from hx_email.server.mail.email_accounts import EmailAccount
 from hx_email.server.mail.mail_pool import MailPoolEntry
 from hx_email.server.mail.temp_mail import TempMailbox
@@ -166,3 +168,42 @@ def serialize_verification_reading(reading: VerificationReading) -> dict[str, ob
         "usable_email": serialize_usable_email(reading.usable_email),
         "matches": [serialize_verification_match(match) for match in reading.matches],
     }
+
+
+# 库内消息时间是无时区的 UTC 文本, 出 API 时统一补成 ISO 8601 + Z
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-30-message-times-utc-iso.md
+NAIVE_TIMESTAMP: re.Pattern[str] = re.compile(
+    r"^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d+)?)$"
+)
+MESSAGE_TIME_KEYS: tuple[str, ...] = ("received_at", "created_at", "date")
+
+
+def utc_iso(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+    match: re.Match[str] | None = NAIVE_TIMESTAMP.match(value.strip())
+    if match is None:
+        return value
+    return f"{match.group(1)}T{match.group(2)}Z"
+
+
+def serialize_message_times(message: dict[str, object]) -> dict[str, object]:
+    tagged: dict[str, object] = {
+        key: utc_iso(message[key]) for key in MESSAGE_TIME_KEYS if key in message
+    }
+    return {**message, **tagged}
+
+
+def serialize_message_page(page: dict[str, object], key: str) -> dict[str, object]:
+    """Tag the times of every message under page[key]."""
+    items: object = page.get(key)
+    if not isinstance(items, list):
+        return page
+    return {**page, key: [serialize_message_times(item) for item in items]}
+
+
+def serialize_batch_email_page(page: dict[str, object]) -> dict[str, object]:
+    results: object = page.get("results")
+    if not isinstance(results, list):
+        return page
+    return {**page, "results": [serialize_message_page(item, "emails") for item in results]}

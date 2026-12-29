@@ -215,8 +215,8 @@ def test_fetch_emails_stores_newer_message_with_same_body_and_subject(tmp_path):
     assert first_fetch.json()["messages_stored"] == 1
     assert second_fetch.json()["messages_stored"] == 1
     assert [message["received_at"] for message in messages.json()["messages"]] == [
-        "2026-06-25 10:05:00",
-        "2026-06-25 10:00:00",
+        "2026-06-25T10:05:00Z",
+        "2026-06-25T10:00:00Z",
     ]
     assert provider.last_top >= 200
 

@@ -4,7 +4,11 @@ from fastapi import APIRouter, Header, HTTPException, Query, status
 
 from hx_email.api.dependencies import require_user
 from hx_email.api.schemas import UsableEmailCreate
-from hx_email.api.serializers import serialize_usable_email, serialize_verification_reading
+from hx_email.api.serializers import (
+    serialize_message_times,
+    serialize_usable_email,
+    serialize_verification_reading,
+)
 from hx_email.config import Settings
 from hx_email.database import connect
 from hx_email.server.mail.imap.message_store import (
@@ -244,6 +248,6 @@ def message_with_verification_code(message: dict[str, object]) -> dict[str, obje
     subject: str = str(message.get("subject") or "")
     body: str = str(message.get("body") or "")
     return {
-        **message,
+        **serialize_message_times(message),
         "verification_code": extract_verification_code(f"{subject}\n{body}"),
     }
