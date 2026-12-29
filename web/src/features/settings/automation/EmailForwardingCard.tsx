@@ -1,12 +1,12 @@
 import { Button } from "@hx/ui/ui/button";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import { useMemo, useState } from "react";
 import { api } from "../../../api/client";
 import { IconMail } from "../../../components/icons";
-import { OptionSelect } from "../../../components/OptionSelect";
 import { SettingsSection, TestResult, ToggleRow } from "../SettingsControls";
 import type { SettingsTabProps, TestOutcome } from "../types";
 
@@ -105,14 +105,15 @@ export const EmailForwardingCard: React.FC<SettingsTabProps> = ({
         enabled={settings.email_notification_enabled === "true"}
         onChange={(value) => setSetting("email_notification_enabled", value ? "true" : "false")}
       />
-      <OptionSelect
-        label="发件账号"
-        value={selectedSenderAccountId}
-        onChange={(value) => setSetting("email_notification_account_id", value)}
-        options={[{ value: "", label: "手动配置 SMTP" }, ...senderAccountOptions]}
-        placeholder={senderAccountOptions.length > 0 ? "选择平台内账号" : "暂无可用账号"}
-        disabled={senderAccountOptions.length === 0}
-      />
+      <Field label="发件账号">
+        <OptionSelect
+          value={selectedSenderAccountId}
+          onValueChange={(value) => setSetting("email_notification_account_id", value)}
+          options={[{ value: "", label: "手动配置 SMTP" }, ...senderAccountOptions]}
+          placeholder={senderAccountOptions.length > 0 ? "选择平台内账号" : "暂无可用账号"}
+          disabled={senderAccountOptions.length === 0}
+        />
+      </Field>
       <Field label="转发到" description="也可以直接输入其他收件邮箱">
         <Input
           type="email"

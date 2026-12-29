@@ -2,12 +2,12 @@ import { Button } from "@hx/ui/ui/button";
 import { Checkbox } from "@hx/ui/ui/checkbox";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { Textarea } from "@hx/ui/ui/textarea";
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { OptionSelect } from "../../../components/OptionSelect";
-import type { PlatformRuleInput, RuleMatchField, RuleMatchType } from "../../../types";
+import type { PlatformRuleInput } from "../../../types";
 import { FIELD_OPTIONS, TYPE_OPTIONS } from "./recognitionModel";
 
 interface RuleFormProps {
@@ -60,20 +60,22 @@ export const RuleForm: React.FC<RuleFormProps> = ({ initial, isEditing, onCancel
           onChange={(event) => patch({ platform_name: event.target.value })}
         />
       </Field>
-      <OptionSelect
-        id="rule-field"
-        label="匹配字段"
-        value={form.match_field}
-        onChange={(value) => patch({ match_field: value as RuleMatchField })}
-        options={FIELD_OPTIONS}
-      />
-      <OptionSelect
-        id="rule-type"
-        label="匹配方式"
-        value={form.match_type}
-        onChange={(value) => patch({ match_type: value as RuleMatchType })}
-        options={TYPE_OPTIONS}
-      />
+      <Field label="匹配字段" htmlFor="rule-field">
+        <OptionSelect
+          id="rule-field"
+          value={form.match_field}
+          onValueChange={(value) => patch({ match_field: value })}
+          options={FIELD_OPTIONS}
+        />
+      </Field>
+      <Field label="匹配方式" htmlFor="rule-type">
+        <OptionSelect
+          id="rule-type"
+          value={form.match_type}
+          onValueChange={(value) => patch({ match_type: value })}
+          options={TYPE_OPTIONS}
+        />
+      </Field>
       <Field
         label="匹配模式（每行一个；域名模式下包含匹配可覆盖其全部子域名）"
         className="sm:col-span-2"

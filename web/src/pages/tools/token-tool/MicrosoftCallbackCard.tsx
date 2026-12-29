@@ -3,11 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@hx/ui/ui/card";
 import { CopyField } from "@hx/ui/ui/copy-field";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { Textarea } from "@hx/ui/ui/textarea";
 import type React from "react";
 import { toast } from "sonner";
-import { OptionSelect } from "../../../components/OptionSelect";
 import type { TokenExchangeResult, TokenToolAccount } from "../../../types";
 
 export interface SaveTokenTarget {
@@ -71,28 +71,30 @@ export const MicrosoftCallbackCard: React.FC<MicrosoftCallbackCardProps> = ({
               onCopy={() => toast.success("Refresh Token已复制")}
             />
             <div className="grid grid-cols-1 items-end gap-3 lg:grid-cols-[180px_1fr_auto]">
-              <OptionSelect
-                label="写入方式"
-                value={mode}
-                onChange={(v) => patch({ mode: v as "update" | "create" })}
-                options={[
-                  { value: "update", label: "更新已有账号" },
-                  { value: "create", label: "新建 Outlook 账号" },
-                ]}
-              />
-              {mode === "update" ? (
+              <Field label="写入方式">
                 <OptionSelect
-                  label="Outlook 账号"
-                  value={accountId}
-                  onChange={(v) => patch({ accountId: v })}
+                  value={mode}
+                  onValueChange={(v) => patch({ mode: v })}
                   options={[
-                    { value: "", label: "选择账号" },
-                    ...outlookAccounts.map((account) => ({
-                      value: account.id,
-                      label: account.email,
-                    })),
+                    { value: "update", label: "更新已有账号" },
+                    { value: "create", label: "新建 Outlook 账号" },
                   ]}
                 />
+              </Field>
+              {mode === "update" ? (
+                <Field label="Outlook 账号">
+                  <OptionSelect
+                    value={accountId}
+                    onValueChange={(v) => patch({ accountId: v })}
+                    options={[
+                      { value: "", label: "选择账号" },
+                      ...outlookAccounts.map((account) => ({
+                        value: String(account.id),
+                        label: account.email,
+                      })),
+                    ]}
+                  />
+                </Field>
               ) : (
                 <Field label="邮箱地址">
                   <Input value={email} onChange={(e) => patch({ email: e.target.value })} />

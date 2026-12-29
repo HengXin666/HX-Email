@@ -1,7 +1,8 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import type React from "react";
 import { useMemo, useState } from "react";
-import { OptionSelect } from "../../../components/OptionSelect";
 import type { TokenToolAccount } from "../../../types";
 import { GoogleOAuthControls } from "../../impl/GoogleOAuthControls";
 import { GoogleOAuthCreatePath } from "../../impl/GoogleOAuthCreatePath";
@@ -34,22 +35,31 @@ export const GoogleTokenWorkspace: React.FC<GoogleTokenWorkspaceProps> = ({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <OptionSelect
-            label="账号操作"
-            value={mode}
-            onChange={(value) => setMode(value as "existing" | "create")}
-            options={[
-              { value: "existing", label: "授权已有 Gmail 账号", disabled: accounts.length === 0 },
-              { value: "create", label: "新建 Gmail 账号并授权" },
-            ]}
-          />
-          {mode === "existing" ? (
+          <Field label="账号操作">
             <OptionSelect
-              label="Gmail 账号"
-              value={accountId}
-              onChange={setAccountId}
-              options={accounts.map((account) => ({ value: account.id, label: account.email }))}
+              value={mode}
+              onValueChange={setMode}
+              options={[
+                {
+                  value: "existing",
+                  label: "授权已有 Gmail 账号",
+                  disabled: accounts.length === 0,
+                },
+                { value: "create", label: "新建 Gmail 账号并授权" },
+              ]}
             />
+          </Field>
+          {mode === "existing" ? (
+            <Field label="Gmail 账号">
+              <OptionSelect
+                value={accountId}
+                onValueChange={setAccountId}
+                options={accounts.map((account) => ({
+                  value: String(account.id),
+                  label: account.email,
+                }))}
+              />
+            </Field>
           ) : (
             <GoogleOAuthCreatePath onChanged={onChanged} />
           )}

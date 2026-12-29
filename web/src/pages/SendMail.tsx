@@ -10,13 +10,13 @@ import {
 } from "@hx/ui/ui/card";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { Textarea } from "@hx/ui/ui/textarea";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../api/client";
 import { IconAlertTriangle, IconCheck, IconMail, IconRefresh } from "../components/icons";
-import { OptionSelect } from "../components/OptionSelect";
 import { useApp } from "../store/AppContext";
 import type { SendDebugEmailResult, UsableEmail } from "../types";
 import { ToolPage } from "./tools/shared/ToolPage";
@@ -107,15 +107,16 @@ export const SendMail: React.FC = () => {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <OptionSelect
-                label="发件来源"
-                value={selectedEmailId}
-                onChange={setSelectedEmailId}
-                options={sourceEmails.map((email: UsableEmail) => ({
-                  value: String(email.id),
-                  label: emailOptionLabel(email),
-                }))}
-              />
+              <Field label="发件来源">
+                <OptionSelect
+                  value={selectedEmailId}
+                  onValueChange={setSelectedEmailId}
+                  options={sourceEmails.map((email: UsableEmail) => ({
+                    value: String(email.id),
+                    label: emailOptionLabel(email),
+                  }))}
+                />
+              </Field>
               <Field label="收件人" htmlFor="send-mail-recipient">
                 <Input
                   id="send-mail-recipient"

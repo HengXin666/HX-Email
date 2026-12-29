@@ -2,10 +2,10 @@ import { Button } from "@hx/ui/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { Textarea } from "@hx/ui/ui/textarea";
 import React, { useEffect, useState } from "react";
-import { OptionSelect } from "../../../components/OptionSelect";
 import type { BindingStatus, Platform, UsableEmail } from "../../../types";
 import { PlatformLogo } from "../../impl/PlatformLogo";
 
@@ -91,16 +91,17 @@ export const PlatformEmailDialog: React.FC<PlatformEmailDialogProps> = ({
               <div className="truncate text-sm font-medium">{platform.name}</div>
             </div>
           )}
-          <OptionSelect
-            id="platform-existing-email"
-            label="已有邮箱"
-            value={usableEmailId}
-            onChange={(value) => setUsableEmailId(value ? Number(value) : "")}
-            options={[
-              { value: "", label: "不选择" },
-              ...emails.map((email) => ({ value: email.id, label: email.address })),
-            ]}
-          />
+          <Field label="已有邮箱" htmlFor="platform-existing-email">
+            <OptionSelect<number | "">
+              id="platform-existing-email"
+              value={usableEmailId}
+              onValueChange={setUsableEmailId}
+              options={[
+                { value: "", label: "不选择" },
+                ...emails.map((email) => ({ value: email.id, label: email.address })),
+              ]}
+            />
+          </Field>
           <Field label="新邮箱地址">
             <Input
               type="email"
@@ -116,13 +117,14 @@ export const PlatformEmailDialog: React.FC<PlatformEmailDialogProps> = ({
               placeholder="GitHub login"
             />
           </Field>
-          <OptionSelect
-            id="platform-binding-status"
-            label="绑定状态"
-            value={status}
-            onChange={(value) => setStatus(value as BindingStatus)}
-            options={BINDING_STATUS_OPTIONS}
-          />
+          <Field label="绑定状态" htmlFor="platform-binding-status">
+            <OptionSelect
+              id="platform-binding-status"
+              value={status}
+              onValueChange={setStatus}
+              options={BINDING_STATUS_OPTIONS}
+            />
+          </Field>
           <Field label="绑定备注">
             <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
           </Field>

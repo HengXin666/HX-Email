@@ -1,8 +1,8 @@
 import { Checkbox } from "@hx/ui/ui/checkbox";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import type React from "react";
-import { OptionSelect } from "../../../components/OptionSelect";
 import { GROUP_COLORS, PROVIDER_CHANNEL_OPTIONS } from "../constants";
 
 export interface GroupFormValue {
@@ -70,12 +70,13 @@ export function GroupFormFields({
           {proxyAction}
         </div>
       </Field>
-      <OptionSelect
-        label="限定渠道（可选）"
-        value={value.provider}
-        onChange={(provider: string) => onChange({ provider })}
-        options={PROVIDER_CHANNEL_OPTIONS}
-      />
+      <Field label="限定渠道（可选）">
+        <OptionSelect
+          value={value.provider}
+          onValueChange={(provider) => onChange({ provider })}
+          options={PROVIDER_CHANNEL_OPTIONS}
+        />
+      </Field>
       <div className="space-y-3">
         <Field orientation="horizontal" label="自动轮询组内邮箱">
           <Checkbox

@@ -1,9 +1,10 @@
 import { Alert, AlertDescription } from "@hx/ui/ui/alert";
 import { Button } from "@hx/ui/ui/button";
 import { Empty, EmptyTitle } from "@hx/ui/ui/empty";
+import { Field } from "@hx/ui/ui/field";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import type React from "react";
 import { IconAlertTriangle, IconGlobe, IconPlus } from "../../../components/icons";
-import { OptionSelect } from "../../../components/OptionSelect";
 import {
   createUpstream,
   moveUpstream,
@@ -74,15 +75,16 @@ export const TempMailSettingsTab: React.FC<SettingsTabProps> = ({
 
       <SettingsSection title="默认域名" icon={<IconGlobe size={14} />}>
         {domainOptions.length > 0 ? (
-          <OptionSelect
-            label="默认域名"
-            value={currentDefault || domainOptions[0]?.domain || ""}
-            onChange={(value) => setSetting("cf_worker_default_domain", value)}
-            options={domainOptions.map((option) => ({
-              value: option.domain,
-              label: `${option.domain} · ${option.upstreamLabel}`,
-            }))}
-          />
+          <Field label="默认域名">
+            <OptionSelect
+              value={currentDefault || domainOptions[0]?.domain || ""}
+              onValueChange={(value) => setSetting("cf_worker_default_domain", value)}
+              options={domainOptions.map((option) => ({
+                value: option.domain,
+                label: `${option.domain} · ${option.upstreamLabel}`,
+              }))}
+            />
+          </Field>
         ) : hasSyncedDomains ? (
           <Alert variant="warning">
             <IconAlertTriangle size={14} />

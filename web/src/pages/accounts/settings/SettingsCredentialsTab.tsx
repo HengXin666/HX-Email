@@ -1,11 +1,11 @@
 import { Button } from "@hx/ui/ui/button";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Textarea } from "@hx/ui/ui/textarea";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { IconCheck } from "../../../components/icons";
-import { OptionSelect } from "../../../components/OptionSelect";
 import type { UsableEmail } from "../../../types";
 import { GoogleOAuthControls } from "../../impl/GoogleOAuthControls";
 import type { EmailSettingsState } from "./useEmailSettings";
@@ -52,12 +52,13 @@ export function SettingsCredentialsTab({
           onAuthorized={state.onGoogleAuthorized}
         />
       )}
-      <OptionSelect
-        label="状态"
-        value={form.status}
-        onChange={(status: string) => patch({ status })}
-        options={STATUS_OPTIONS}
-      />
+      <Field label="状态">
+        <OptionSelect
+          value={form.status}
+          onValueChange={(status) => patch({ status })}
+          options={STATUS_OPTIONS}
+        />
+      </Field>
       <fieldset className="space-y-3 border-t pt-4">
         <legend className="sr-only">凭证信息</legend>
         <div className="text-xs font-semibold text-muted-foreground">凭证信息</div>

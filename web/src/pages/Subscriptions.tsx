@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@hx/ui/ui/card";
 import { Checkbox } from "@hx/ui/ui/checkbox";
 import { CopyField } from "@hx/ui/ui/copy-field";
 import { Field } from "@hx/ui/ui/field";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -13,7 +14,6 @@ import { api } from "../api/client";
 import type { SubscriptionSocket } from "../api/endpoints/router_hub";
 import { IconRefresh } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { OptionSelect } from "../components/OptionSelect";
 import type {
   RouterEvent,
   RouterHubStats,
@@ -273,11 +273,11 @@ export const Subscriptions: React.FC = () => {
                 <CardTitle className="min-w-40 flex-1 text-sm">
                   实时事件 {selected ? `· #${selected.id}` : ""}
                 </CardTitle>
-                <OptionSelect
+                <OptionSelect<Transport>
                   value={transport}
-                  onChange={(value) => {
+                  onValueChange={(value) => {
                     stopWatching();
-                    setTransport(value as Transport);
+                    setTransport(value);
                   }}
                   options={[
                     { value: "ws", label: "WebSocket" },
