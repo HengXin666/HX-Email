@@ -17,7 +17,7 @@ Tailwind 3 配置里的 GitHub 暗色 hex, 只有暗色. 用户的前端规则�
 
 ## Decision
 
-- 依赖 `@hx/ui` 2.27.0 的 Release tgz, 按其 README 走 Tailwind v4: `index.css` 里
+- 依赖 `@hx/ui` 2.31.0 的 Release tgz, 按其 README 走 Tailwind v4: `index.css` 里
   `@import "tailwindcss"` + `@import "@hx/ui/tailwind.css"`, `@tailwindcss/vite` 插件,
   `ThemeProvider` + `themeScript` (vite 插件注入 head) + `<Toaster />`, toast 直接用 `sonner`
 - 删掉 `components/ui/*`, 调用方一次性改用 `@hx/ui/ui/<name>`: Button, Card, Input + Field,
