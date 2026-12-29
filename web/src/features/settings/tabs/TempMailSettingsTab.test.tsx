@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -130,8 +130,7 @@ test("默认域名下拉是所有启用上游的并集, 停用的上游不参与
   expect(screen.getAllByRole("button", { name: /^删除域名/ })).toHaveLength(3);
 });
 
-test("添加、移动、删除上游都写回 cf_worker_upstreams", () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+test("添加、移动、删除上游都写回 cf_worker_upstreams", async () => {
   const { lastUpstreams } = renderTab({
     upstreams: [{ id: "a", name: "A", domains: ["a.com"] }],
   });
@@ -146,8 +145,9 @@ test("添加、移动、删除上游都写回 cf_worker_upstreams", () => {
   expect(lastUpstreams().map((item) => item.id)).toEqual([added[1].id, "a"]);
 
   fireEvent.click(screen.getByRole("button", { name: "删除上游 A" }));
-  expect(lastUpstreams().map((item) => item.id)).toEqual([added[1].id]);
-  confirm.mockRestore();
+  expect(lastUpstreams().map((item) => item.id)).toEqual([added[1].id, "a"]);
+  fireEvent.click(await screen.findByRole("button", { name: "删除" }));
+  await waitFor(() => expect(lastUpstreams().map((item) => item.id)).toEqual([added[1].id]));
 });
 
 test("同步只更新该上游, 用响应的 excluded_domains 剪枝, 并跳过被排除的默认域名", async () => {

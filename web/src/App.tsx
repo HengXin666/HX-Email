@@ -1,181 +1,103 @@
-import { SidebarProvider } from "@hx/ui/ui/sidebar";
-import { AnimatePresence, motion } from "framer-motion";
-import React from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { AppSidebar } from "./components/layout";
+import { Skeleton } from "@hx/ui/ui/skeleton";
+import type React from "react";
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { useBrowserNotifications } from "./hooks/useBrowserNotifications";
-import { Accounts } from "./pages/Accounts";
-import { ApiAccess } from "./pages/ApiAccess";
-import { AuditLog } from "./pages/AuditLog";
-import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
-import { Messaging } from "./pages/Messaging";
-import { Overview } from "./pages/Overview";
-import { Platforms } from "./pages/Platforms";
-import { PoolAdmin } from "./pages/PoolAdmin";
-import { Privacy } from "./pages/Privacy";
-import { RefreshLogPage } from "./pages/RefreshLog";
-import { SendMail } from "./pages/SendMail";
-import { Settings } from "./pages/Settings";
-import { Subscriptions } from "./pages/Subscriptions";
-import { TempMail } from "./pages/TempMail";
-import { Terms } from "./pages/Terms";
-import { TokenTool } from "./pages/TokenTool";
-import { useApp } from "./store/AppContext";
+import { useAuth } from "./store/AppContext";
 
-const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const location = useLocation();
-  return (
-    <SidebarProvider className="h-svh overflow-hidden">
-      <AppSidebar />
-      <AnimatePresence mode="wait">
-        <motion.main
-          key={location.pathname}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          className="flex-1 flex flex-col min-w-0 overflow-hidden"
-        >
-          {children}
-        </motion.main>
-      </AnimatePresence>
-    </SidebarProvider>
-  );
+type PageLoader = () => Promise<{ default: React.ComponentType }>;
+
+const loadLayout = () => import("./components/layout");
+const ProtectedLayout = lazy(() => loadLayout().then((m) => ({ default: m.ProtectedLayout })));
+const Home = lazy(() => import("./pages/Home").then((m) => ({ default: m.Home })));
+const Privacy = lazy(() => import("./pages/Privacy").then((m) => ({ default: m.Privacy })));
+const Terms = lazy(() => import("./pages/Terms").then((m) => ({ default: m.Terms })));
+
+// 路由按需加载; Login 是未登录首屏, 保持同步免一次瀑布
+const PROTECTED: ReadonlyArray<readonly [string, PageLoader]> = [
+  ["/overview", () => import("./pages/Overview").then((m) => ({ default: m.Overview }))],
+  ["/accounts", () => import("./pages/Accounts").then((m) => ({ default: m.Accounts }))],
+  ["/send-mail", () => import("./pages/SendMail").then((m) => ({ default: m.SendMail }))],
+  ["/platforms", () => import("./pages/Platforms").then((m) => ({ default: m.Platforms }))],
+  ["/temp-mail", () => import("./pages/TempMail").then((m) => ({ default: m.TempMail }))],
+  ["/token-tool", () => import("./pages/TokenTool").then((m) => ({ default: m.TokenTool }))],
+  ["/messaging", () => import("./pages/Messaging").then((m) => ({ default: m.Messaging }))],
+  [
+    "/subscriptions",
+    () => import("./pages/Subscriptions").then((m) => ({ default: m.Subscriptions })),
+  ],
+  ["/api", () => import("./pages/ApiAccess").then((m) => ({ default: m.ApiAccess }))],
+  ["/settings", () => import("./pages/Settings").then((m) => ({ default: m.Settings }))],
+  ["/refresh-log", () => import("./pages/RefreshLog").then((m) => ({ default: m.RefreshLogPage }))],
+  ["/pool-admin", () => import("./pages/PoolAdmin").then((m) => ({ default: m.PoolAdmin }))],
+  ["/audit", () => import("./pages/AuditLog").then((m) => ({ default: m.AuditLog }))],
+];
+
+const PROTECTED_PAGES = PROTECTED.map(([path, load]) => ({ path, load, Page: lazy(load) }));
+
+const BRAND_ALIASES = {
+  home: ["/home", "/home/", "/home.html"],
+  privacy: ["/privacy", "/privacy/", "/privacy-policy", "/privacy.html"],
+  terms: ["/terms", "/terms/", "/terms-of-service", "/terms.html"],
 };
 
-const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { token } = useApp();
+const PageFallback: React.FC = () => (
+  <div aria-busy="true" className="flex h-svh w-full flex-col gap-3 p-6">
+    <Skeleton className="h-8 w-48" />
+    <Skeleton className="h-4 w-full max-w-xl" />
+    <Skeleton className="h-4 w-full max-w-md" />
+  </div>
+);
+
+/**
+ * 壳与页并行拉, 免瀑布
+ * .agents/notes/implemented/architecture/2026-12-29-web-route-splitting.md
+ */
+const RequireAuth: React.FC<{ load: PageLoader; children: React.ReactNode }> = ({
+  load,
+  children,
+}) => {
+  const { token } = useAuth();
   if (!token) return <Navigate to="/login" replace />;
-  return <ProtectedLayout>{children}</ProtectedLayout>;
+  void loadLayout();
+  void load();
+  return <ProtectedLayout fallback={<PageFallback />}>{children}</ProtectedLayout>;
 };
 
 const App: React.FC = () => {
-  const { token, user } = useApp();
+  const { token, user } = useAuth();
   useBrowserNotifications(!!token, user?.id);
 
   return (
-    <Routes>
-      <Route path="/login" element={token ? <Navigate to="/overview" replace /> : <Login />} />
-      <Route path="/home" element={<Home />} />
-      <Route path="/home/" element={<Home />} />
-      <Route path="/home.html" element={<Home />} />
-      <Route path="/privacy" element={<Privacy lang="en" />} />
-      <Route path="/privacy/" element={<Privacy lang="en" />} />
-      <Route path="/privacy-policy" element={<Privacy lang="en" />} />
-      <Route path="/privacy.html" element={<Privacy lang="en" />} />
-      <Route path="/privacy/zh" element={<Privacy lang="zh" />} />
-      <Route path="/terms" element={<Terms lang="en" />} />
-      <Route path="/terms/" element={<Terms lang="en" />} />
-      <Route path="/terms-of-service" element={<Terms lang="en" />} />
-      <Route path="/terms.html" element={<Terms lang="en" />} />
-      <Route path="/terms/zh" element={<Terms lang="zh" />} />
-      <Route
-        path="/overview"
-        element={
-          <RequireAuth>
-            <Overview />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/accounts"
-        element={
-          <RequireAuth>
-            <Accounts />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/send-mail"
-        element={
-          <RequireAuth>
-            <SendMail />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/platforms"
-        element={
-          <RequireAuth>
-            <Platforms />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/temp-mail"
-        element={
-          <RequireAuth>
-            <TempMail />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/token-tool"
-        element={
-          <RequireAuth>
-            <TokenTool />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/messaging"
-        element={
-          <RequireAuth>
-            <Messaging />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/subscriptions"
-        element={
-          <RequireAuth>
-            <Subscriptions />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/api"
-        element={
-          <RequireAuth>
-            <ApiAccess />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/settings"
-        element={
-          <RequireAuth>
-            <Settings />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/refresh-log"
-        element={
-          <RequireAuth>
-            <RefreshLogPage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/pool-admin"
-        element={
-          <RequireAuth>
-            <PoolAdmin />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/audit"
-        element={
-          <RequireAuth>
-            <AuditLog />
-          </RequireAuth>
-        }
-      />
-      <Route path="*" element={<Navigate to={token ? "/overview" : "/home"} replace />} />
-    </Routes>
+    <Suspense fallback={<PageFallback />}>
+      <Routes>
+        <Route path="/login" element={token ? <Navigate to="/overview" replace /> : <Login />} />
+        {BRAND_ALIASES.home.map((p) => (
+          <Route key={p} path={p} element={<Home />} />
+        ))}
+        {BRAND_ALIASES.privacy.map((p) => (
+          <Route key={p} path={p} element={<Privacy lang="en" />} />
+        ))}
+        <Route path="/privacy/zh" element={<Privacy lang="zh" />} />
+        {BRAND_ALIASES.terms.map((p) => (
+          <Route key={p} path={p} element={<Terms lang="en" />} />
+        ))}
+        <Route path="/terms/zh" element={<Terms lang="zh" />} />
+        {PROTECTED_PAGES.map(({ path, load, Page }) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <RequireAuth load={load}>
+                <Page />
+              </RequireAuth>
+            }
+          />
+        ))}
+        <Route path="*" element={<Navigate to={token ? "/overview" : "/home"} replace />} />
+      </Routes>
+    </Suspense>
   );
 };
 

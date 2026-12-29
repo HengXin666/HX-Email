@@ -1,7 +1,7 @@
 import { ThemeProvider } from "@hx/ui/theme";
 import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { parseSseBlock, socketUrl } from "../api/endpoints/router_hub";
 import type { RouterSubscription } from "../types/messaging";
@@ -12,6 +12,7 @@ import {
   sourceChoices,
 } from "./impl/subscription_snippets";
 import { Subscriptions } from "./Subscriptions";
+import "./messaging/jsdom_shims";
 
 const subscription: RouterSubscription = {
   id: 7,
@@ -135,10 +136,12 @@ test("snippets carry the subscription id and the key", () => {
 
 test("webhook subscription shows its delivery log, pings and redelivers", async () => {
   render(
-    <ThemeProvider>
-      <Subscriptions />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter>
+      <ThemeProvider>
+        <Subscriptions />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
   fireEvent.click(await screen.findByText("#9 hook"));
   expect(await screen.findByTestId("webhook-panel")).toBeTruthy();
@@ -151,10 +154,12 @@ test("webhook subscription shows its delivery log, pings and redelivers", async 
 
 test("lists subscriptions with backlog and creates a new one", async () => {
   render(
-    <ThemeProvider>
-      <Subscriptions />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter>
+      <ThemeProvider>
+        <Subscriptions />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
   expect(await screen.findByText("#7 bot")).toBeTruthy();
   expect(screen.getByText(/积压 3/)).toBeTruthy();

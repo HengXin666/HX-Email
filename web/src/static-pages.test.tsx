@@ -203,4 +203,15 @@ describe("React brand pages (Google OAuth brand verification)", () => {
     expect(screen.queryByText("Service Description")).not.toBeInTheDocument();
     expect(screen.getAllByText(/如果您对本条款有任何疑问/)).toHaveLength(1);
   });
+
+  it("keeps only the language switch in the header on narrow screens", () => {
+    window.localStorage.setItem("hx-home-lang", "en");
+    renderPage("/privacy", <Privacy lang="en" />);
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    // 390 宽下文字链接会把 EN 按钮挤出屏幕, 窄屏一律隐藏 (页脚都有)
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(link.className).toMatch(/(^|\s)hidden sm:inline/);
+    }
+    expect(within(nav).getByRole("button", { name: "EN" })).toBeInTheDocument();
+  });
 });

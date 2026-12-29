@@ -18,12 +18,12 @@ export function GoogleOAuthCreatePath({ groupId = null, onChanged }: GoogleOAuth
   const [configReady, setConfigReady] = useState(false);
 
   return (
-    <div className="rounded-lg border border-gh-accent/30 bg-gh-accent/5 p-4 space-y-3">
+    <div className="rounded-lg border border-brand/30 bg-brand/5 p-4 space-y-3">
       <div className="flex items-start gap-2">
-        <IconKey size={15} className="mt-0.5 text-gh-accent" />
+        <IconKey size={15} className="mt-0.5 text-brand" />
         <div>
-          <div className="text-sm font-semibold text-gh-text">Google 一键授权</div>
-          <p className="mt-1 text-xs leading-relaxed text-gh-text-secondary">
+          <div className="text-sm font-semibold text-foreground">Google 一键授权</div>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             无需填写邮箱：生成授权链接后，在需要授权的浏览器中打开并登录对应的 Google
             账号，系统会自动识别邮箱、创建 Gmail 账号并保存 Token。无需 Gmail 登录密码。
           </p>

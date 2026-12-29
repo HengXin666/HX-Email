@@ -2,6 +2,7 @@ import { ThemeProvider } from "@hx/ui/theme";
 import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Platform, PlatformBinding, UsableEmail } from "../types";
 import { getPlatformBrand } from "./impl/platform_catalog";
@@ -25,7 +26,14 @@ vi.mock("framer-motion", () => ({
   },
 }));
 
-const listBindings = vi.fn();
+// jsdom 没有 ResizeObserver, ItemGroup 的滑动高亮要用
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
+
+const listAllBindings = vi.fn();
 const createBinding = vi.fn();
 const createEmail = vi.fn();
 const refreshEmails = vi.fn();
@@ -73,7 +81,7 @@ const stripeBinding: PlatformBinding = {
 
 vi.mock("../api/client", () => ({
   api: {
-    listBindings: (...args: unknown[]) => listBindings(...args),
+    listAllBindings: (...args: unknown[]) => listAllBindings(...args),
     createBinding: (...args: unknown[]) => createBinding(...args),
   },
 }));
@@ -93,19 +101,17 @@ vi.mock("../store/AppContext", () => ({
 
 function renderPlatforms(): void {
   render(
-    <ThemeProvider>
-      <Platforms />
-      <Toaster />
-    </ThemeProvider>,
+    <MemoryRouter initialEntries={["/platforms"]}>
+      <ThemeProvider>
+        <Platforms />
+        <Toaster />
+      </ThemeProvider>
+    </MemoryRouter>,
   );
 }
 
 beforeEach(() => {
-  listBindings.mockImplementation((emailId: number) => {
-    if (emailId === 10) return Promise.resolve([githubBinding]);
-    if (emailId === 11) return Promise.resolve([stripeBinding]);
-    return Promise.resolve([]);
-  });
+  listAllBindings.mockResolvedValue([githubBinding, stripeBinding]);
   createBinding.mockResolvedValue({
     id: 102,
     usable_email_id: 12,

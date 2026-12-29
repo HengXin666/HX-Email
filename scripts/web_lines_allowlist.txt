@@ -1,7 +1,1 @@
 # 超过 500 行的存量文件, 只降不升; 格式: <行数> <路径>
-4747 web/src/pages/Accounts.tsx
-928 web/src/pages/Messaging.tsx
-549 web/src/pages/Platforms.tsx
-741 web/src/pages/TokenTool.tsx
-543 web/src/pages/impl/AccountStatsTab.tsx
-550 web/src/pages/impl/PlatformRecognitionModal.tsx

@@ -1,374 +1,187 @@
-import { Badge } from "@hx/ui/ui/badge";
-import { Button } from "@hx/ui/ui/button";
+import { DataTable } from "@hx/ui/data";
 import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
-import { Empty, EmptyDescription, EmptyMedia } from "@hx/ui/ui/empty";
+import { Input } from "@hx/ui/ui/input";
 import { PaginationBar } from "@hx/ui/ui/pagination";
-import { Spin } from "@hx/ui/ui/spin";
-import { AnimatePresence, motion } from "framer-motion";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../api/client";
-import { IconFilter, IconMail, IconRefresh, IconSearch } from "../components/icons";
-import { Topbar } from "../components/layout";
-import { OptionSelect } from "../components/OptionSelect";
-import { usePagination } from "../hooks/usePagination";
-import type { Pagination as PaginationType, PoolAdminAccount } from "../types";
-import { formatDateTime } from "../utils/time";
-import { tint } from "../utils/tint";
-
-const POOL_STATUS_COLORS: Record<string, string> = {
-  available: "#3fb950",
-  claimed: "#58a6ff",
-  completed: "#a371f7",
-  cooling: "#d29922",
-  frozen: "#f0883e",
-  retired: "#6e7681",
-};
-
-const POOL_STATUS_LABELS: Record<string, string> = {
-  available: "可用",
-  claimed: "已领取",
-  completed: "已完成",
-  cooling: "冷却中",
-  frozen: "已冻结",
-  retired: "已退役",
-};
-
-const POOL_STATUS_OPTIONS = [
-  { value: "available", label: "可用" },
-  { value: "claimed", label: "已领取" },
-  { value: "completed", label: "已完成" },
-  { value: "cooling", label: "冷却中" },
-  { value: "frozen", label: "已冻结" },
-  { value: "retired", label: "已退役" },
-];
-
-const PROVIDER_OPTIONS = [
-  { value: "gmail", label: "Gmail" },
-  { value: "outlook", label: "Outlook" },
-  { value: "yahoo", label: "Yahoo" },
-  { value: "icloud", label: "iCloud" },
-  { value: "other", label: "其他" },
-];
-
-const STATUS_ACTIONS: Record<string, string[]> = {
-  "": ["add_to_pool"],
-  available: ["claim", "freeze", "retire", "remove_from_pool"],
-  claimed: ["release", "complete", "freeze"],
-  completed: ["cooldown", "freeze"],
-  cooling: ["release", "freeze", "retire"],
-  frozen: ["unfreeze"],
-  retired: ["add_to_pool"],
-};
-
-const ACTION_LABELS: Record<string, string> = {
-  claim: "领取",
-  release: "释放",
-  complete: "完成",
-  freeze: "冻结",
-  unfreeze: "解冻",
-  cooldown: "冷却",
-  retire: "退役",
-  add_to_pool: "加入号池",
-  remove_from_pool: "移出号池",
-};
-
-const ACTION_COLORS: Record<string, string> = {
-  claim: "#58a6ff",
-  release: "#d29922",
-  complete: "#3fb950",
-  freeze: "#f0883e",
-  unfreeze: "#3fb950",
-  cooldown: "#a371f7",
-  retire: "#f85149",
-  add_to_pool: "#3fb950",
-  remove_from_pool: "#f85149",
-};
-
-const DANGER_ACTIONS = new Set(["freeze", "retire", "remove_from_pool"]);
+import { IconFilter, IconSearch } from "../components/icons";
+import type { PoolAdminAccount } from "../types";
+import { poolColumns } from "./tools/pool-admin/poolColumns";
+import {
+  DANGER_ACTIONS,
+  getActionLabel,
+  getActionTargetId,
+  POOL_STATUS_OPTIONS,
+  PROVIDER_OPTIONS,
+} from "./tools/pool-admin/poolModel";
+import { FilterSelect } from "./tools/shared/FilterSelect";
+import { RefreshButton } from "./tools/shared/RefreshButton";
+import { ToolPage } from "./tools/shared/ToolPage";
+import { readPage, useDebouncedQueryParam, useQueryState } from "./tools/shared/useQueryState";
+import { useRequestGuard } from "./tools/shared/useRequestGuard";
 
 const PAGE_SIZE = 20;
 
-function getAccountActions(account: PoolAdminAccount): string[] {
-  if (account.entry_id <= 0) return STATUS_ACTIONS[""];
-  return STATUS_ACTIONS[account.pool_status] || [];
-}
-
-function getActionLabel(account: PoolAdminAccount, action: string): string {
-  if (action === "release" && account.pool_status === "cooling") return "恢复可用";
-  if (action === "add_to_pool" && account.pool_status === "retired") return "恢复入池";
-  return ACTION_LABELS[action] || action;
+interface PendingAction {
+  account: PoolAdminAccount;
+  action: string;
 }
 
 export const PoolAdmin: React.FC = () => {
-  const [accounts, setAccounts] = useState<PoolAdminAccount[]>([]);
-  const [paginationData, setPaginationData] = useState<PaginationType | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [poolStatus, setPoolStatus] = useState("");
-  const [provider, setProvider] = useState("");
-  const [groupId, setGroupId] = useState("");
-  const [search, setSearch] = useState("");
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
-  const [confirmAction, setConfirmAction] = useState<{
-    account: PoolAdminAccount;
-    action: string;
-  } | null>(null);
+  const query = useQueryState();
+  const poolStatus = query.get("status");
+  const provider = query.get("provider");
+  const groupId = query.get("group");
+  const search = query.get("q");
+  const page = readPage(query.get("page"));
+  const [groupDraft, setGroupDraft] = useDebouncedQueryParam(query, "group");
+  const [searchDraft, setSearchDraft] = useDebouncedQueryParam(query, "q");
 
-  const pagination = usePagination({
-    pageSize: PAGE_SIZE,
-    total: paginationData?.total_count ?? 0,
-  });
+  const [accounts, setAccounts] = useState<PoolAdminAccount[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const beginRequest = useRequestGuard();
 
   const loadAccounts = useCallback(async () => {
+    const isCurrent = beginRequest();
     setLoading(true);
     try {
-      const params: Record<string, string | number> = {
-        page: pagination.page,
-        page_size: PAGE_SIZE,
-      };
+      const params: Record<string, string | number> = { page, page_size: PAGE_SIZE };
       if (poolStatus) params.pool_status = poolStatus;
       if (provider) params.provider = provider;
       if (groupId) params.group_id = groupId;
       if (search) params.search = search;
-
       const res = await api.listPoolAdminAccounts(params);
+      if (!isCurrent()) return;
       setAccounts(res.accounts);
-      setPaginationData(res.pagination);
+      setTotal(res.pagination?.total_count ?? 0);
     } catch (err: unknown) {
-      toast.error((err as { message?: string }).message || "加载失败");
+      if (isCurrent()) toast.error((err as { message?: string }).message || "加载失败");
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [pagination.page, poolStatus, provider, groupId, search]);
+  }, [beginRequest, page, poolStatus, provider, groupId, search]);
 
   useEffect(() => {
-    loadAccounts();
+    void loadAccounts();
   }, [loadAccounts]);
 
-  const getActionTargetId = (account: PoolAdminAccount, action: string): number | null => {
-    if (action === "add_to_pool") return account.usable_email_id || account.id;
-    return account.entry_id > 0 ? account.entry_id : null;
-  };
+  const runAction = useCallback(
+    async (account: PoolAdminAccount, action: string): Promise<void> => {
+      const targetId = getActionTargetId(account, action);
+      if (targetId === null) {
+        toast.error("该邮箱没有对应的号池条目，不能执行此操作");
+        return;
+      }
+      setBusyId(account.id);
+      try {
+        const res = await api.executePoolAction(targetId, action);
+        toast.success(res.message || `${getActionLabel(account, action)} 成功`);
+        await loadAccounts();
+      } catch (err: unknown) {
+        toast.error((err as { message?: string }).message || "操作失败");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [loadAccounts],
+  );
 
-  const handleAction = async (account: PoolAdminAccount, action: string): Promise<void> => {
-    const targetId = getActionTargetId(account, action);
-    if (targetId === null) {
-      toast.error("该邮箱没有对应的号池条目，不能执行此操作");
-      return;
-    }
-
-    setActionLoading(account.id);
-    try {
-      const res = await api.executePoolAction(targetId, action);
-      toast.success(res.message || `${getActionLabel(account, action)} 成功`);
-      await loadAccounts();
-    } catch (err: unknown) {
-      toast.error((err as { message?: string }).message || "操作失败");
-    } finally {
-      setActionLoading(null);
-      setConfirmAction(null);
-    }
-  };
+  const columns = useMemo(
+    () =>
+      poolColumns({
+        offset: (page - 1) * PAGE_SIZE,
+        busyId,
+        onAction: (account, action) => {
+          if (DANGER_ACTIONS.has(action)) setPending({ account, action });
+          else void runAction(account, action);
+        },
+      }),
+    [page, busyId, runAction],
+  );
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-      <Topbar
-        title="邮箱池"
-        subtitle="管理邮箱池中的可用邮箱状态"
-        actions={
-          <Button disabled={loading} variant="outline" onClick={loadAccounts}>
-            {loading && <Spin size="sm" />}
-            <IconRefresh size={14} /> 刷新
-          </Button>
-        }
-      />
-
-      <div className="flex-1 overflow-auto p-6">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="max-w-7xl mx-auto space-y-5"
-        >
-          {/* Filter Bar */}
-          <div className="flex flex-wrap items-center gap-3">
-            <OptionSelect
-              value={poolStatus}
-              onChange={(v) => {
-                setPoolStatus(v);
-                pagination.reset();
-              }}
-              options={[{ value: "", label: "全部状态" }, ...POOL_STATUS_OPTIONS]}
-              icon={<IconFilter size={14} className="text-gh-text-muted" />}
-            />
-
-            <OptionSelect
-              value={provider}
-              onChange={(v) => {
-                setProvider(v);
-                pagination.reset();
-              }}
-              options={[{ value: "", label: "全部服务商" }, ...PROVIDER_OPTIONS]}
-              icon={<IconFilter size={14} className="text-gh-text-muted" />}
-            />
-
-            <input
-              value={groupId}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                setGroupId(e.target.value);
-                pagination.reset();
-              }}
-              placeholder="分组 ID"
-              className="w-24 bg-gh-canvas-subtle border border-gh-border rounded-lg px-3 py-2 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
-            />
-
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
-              <IconSearch
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gh-text-muted"
-              />
-              <input
-                value={search}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setSearch(e.target.value);
-                  pagination.reset();
-                }}
-                placeholder="搜索邮箱..."
-                className="w-full bg-gh-canvas-subtle border border-gh-border rounded-lg pl-9 pr-3 py-2 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
-              />
-            </div>
-          </div>
-
-          {/* Table */}
-          <div className="rounded-xl border border-gh-border bg-gh-canvas-subtle overflow-hidden">
-            <div className="flex items-center px-4 py-2.5 border-b border-gh-border bg-gh-canvas-inset text-xs font-semibold text-gh-text-muted uppercase tracking-wider">
-              <div className="w-8 shrink-0">#</div>
-              <div className="flex-1 min-w-0">邮箱</div>
-              <div className="w-24 shrink-0 text-center">服务商</div>
-              <div className="w-24 shrink-0 text-center">状态</div>
-              <div className="flex-1 min-w-0 hidden md:block">分组</div>
-              <div className="flex-1 min-w-0 hidden lg:block">领取者</div>
-              <div className="w-36 shrink-0 text-right hidden sm:block">领取时间</div>
-              <div className="w-48 shrink-0 text-center">操作</div>
-            </div>
-
-            <div className="divide-y divide-gh-border/50">
-              <AnimatePresence mode="wait">
-                {loading ? (
-                  <Empty size="compact" aria-busy="true">
-                    <EmptyMedia>
-                      <Spin size="md" />
-                    </EmptyMedia>
-                    <EmptyDescription>加载中...</EmptyDescription>
-                  </Empty>
-                ) : accounts.length === 0 ? (
-                  <Empty size="compact">
-                    <EmptyDescription>暂无号池账号</EmptyDescription>
-                  </Empty>
-                ) : (
-                  accounts.map((acct, i) => {
-                    const statusColor = POOL_STATUS_COLORS[acct.pool_status] || "#6e7681";
-                    const actions = getAccountActions(acct);
-                    return (
-                      <motion.div
-                        key={acct.id}
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.02 }}
-                        className="flex items-center px-4 py-3 text-sm hover:bg-gh-border/20 transition-colors"
-                      >
-                        <div className="w-8 shrink-0 text-gh-text-secondary text-xs tabular-nums">
-                          {(pagination.page - 1) * PAGE_SIZE + i + 1}
-                        </div>
-                        <div className="flex-1 min-w-0 flex items-center gap-2">
-                          <IconMail size={13} className="text-gh-text-muted shrink-0" />
-                          <span className="text-gh-text truncate font-mono text-xs">
-                            {acct.email}
-                          </span>
-                        </div>
-                        <div className="w-24 shrink-0 text-center">
-                          <span className="text-xs text-gh-text-secondary">{acct.provider}</span>
-                        </div>
-                        <div className="w-24 shrink-0 flex justify-center">
-                          <Badge variant="outline" style={tint(statusColor)}>
-                            {POOL_STATUS_LABELS[acct.pool_status] || acct.pool_status}
-                          </Badge>
-                        </div>
-                        <div className="flex-1 min-w-0 hidden md:block">
-                          <span className="text-xs text-gh-text-secondary truncate block">
-                            {acct.group_name || "--"}
-                          </span>
-                        </div>
-                        <div className="flex-1 min-w-0 hidden lg:block">
-                          <span className="text-xs text-gh-text-secondary truncate block">
-                            {acct.claimed_by || "--"}
-                          </span>
-                        </div>
-                        <div className="w-36 shrink-0 text-right hidden sm:block">
-                          <span className="text-xs text-gh-text-secondary">
-                            {acct.claimed_at ? formatDateTime(acct.claimed_at) : "--"}
-                          </span>
-                        </div>
-                        <div className="w-48 shrink-0 flex items-center justify-center gap-1 flex-wrap">
-                          {actions.map((action) => (
-                            <button
-                              key={action}
-                              onClick={() => {
-                                if (DANGER_ACTIONS.has(action)) {
-                                  setConfirmAction({
-                                    account: acct,
-                                    action,
-                                  });
-                                } else {
-                                  handleAction(acct, action);
-                                }
-                              }}
-                              disabled={actionLoading === acct.id}
-                              className="px-1.5 py-0.5 text-[11px] font-medium rounded-sm border transition-colors hover:brightness-125 disabled:opacity-50"
-                              style={{
-                                borderColor: ACTION_COLORS[action] + "50",
-                                color: ACTION_COLORS[action],
-                                backgroundColor: ACTION_COLORS[action] + "10",
-                              }}
-                            >
-                              {actionLoading === acct.id ? "..." : getActionLabel(acct, action)}
-                            </button>
-                          ))}
-                        </div>
-                      </motion.div>
-                    );
-                  })
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-
-          {pagination.totalPages > 1 && (
-            <PaginationBar
-              page={pagination.page}
-              total={pagination.totalPages}
-              pageSize={1}
-              onPageChange={pagination.goTo}
-            />
-          )}
-        </motion.div>
+    <ToolPage
+      title="邮箱池"
+      subtitle="管理邮箱池中的可用邮箱状态"
+      actions={<RefreshButton loading={loading} onClick={() => void loadAccounts()} />}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterSelect
+          label="号池状态"
+          allLabel="全部状态"
+          value={poolStatus}
+          options={POOL_STATUS_OPTIONS}
+          icon={<IconFilter size={14} />}
+          onChange={(value) => query.update({ status: value, page: null })}
+        />
+        <FilterSelect
+          label="服务商"
+          allLabel="全部服务商"
+          value={provider}
+          options={PROVIDER_OPTIONS}
+          icon={<IconFilter size={14} />}
+          onChange={(value) => query.update({ provider: value, page: null })}
+        />
+        <Input
+          aria-label="分组 ID"
+          value={groupDraft}
+          inputMode="numeric"
+          onChange={(event) => setGroupDraft(event.target.value)}
+          placeholder="分组 ID"
+          className="w-full sm:w-28"
+        />
+        <Input
+          aria-label="搜索邮箱"
+          value={searchDraft}
+          onChange={(event) => setSearchDraft(event.target.value)}
+          placeholder="搜索邮箱..."
+          leading={<IconSearch size={14} />}
+          className="w-full sm:max-w-sm sm:flex-1"
+        />
       </div>
 
+      <DataTable
+        aria-label="号池账号"
+        data={accounts}
+        columns={columns}
+        getRowId={(account) => String(account.id)}
+        pageSize={PAGE_SIZE}
+        loading={loading}
+        density="compact"
+        empty="暂无号池账号"
+      />
+      {total > PAGE_SIZE && (
+        <PaginationBar
+          page={page}
+          total={total}
+          pageSize={PAGE_SIZE}
+          showRange
+          onPageChange={(next) => query.update({ page: next === 1 ? null : next })}
+        />
+      )}
+
       <ConfirmDialog
-        open={!!confirmAction}
+        open={!!pending}
         title="确认操作"
+        tone="destructive"
         description={
-          confirmAction
-            ? `确定要对账号 #${confirmAction.account.id} 执行 ${getActionLabel(confirmAction.account, confirmAction.action)} 操作吗？`
+          pending
+            ? `确定要对账号 #${pending.account.id} 执行 ${getActionLabel(pending.account, pending.action)} 操作吗？`
             : ""
         }
         confirmLabel="确认"
         onConfirm={async () => {
-          if (confirmAction) await handleAction(confirmAction.account, confirmAction.action);
+          if (pending) await runAction(pending.account, pending.action);
+          setPending(null);
         }}
         onOpenChange={(open) => {
-          if (!open) setConfirmAction(null);
+          if (!open) setPending(null);
         }}
       />
-    </div>
+    </ToolPage>
   );
 };

@@ -1,6 +1,8 @@
 import type { PatrolStreamEvent, SSERefreshEvent } from "../types";
+import { EMPTY_BODY_MESSAGE, INVALID_JSON_MESSAGE, throwApiError } from "./errors";
 
-let _sessionExpiredHandled = false;
+// 按 token 去重: 同 token 并发 401 只登出一次, 重新登录后的新 token 仍能再登出
+let expiredToken: string | null = null;
 
 function getStoredToken(): string | null {
   try {
@@ -10,9 +12,9 @@ function getStoredToken(): string | null {
   }
 }
 
-function handleSessionExpired(): void {
-  if (_sessionExpiredHandled) return;
-  _sessionExpiredHandled = true;
+function handleSessionExpired(token: string): void {
+  if (expiredToken === token) return;
+  expiredToken = token;
   try {
     window.sessionStorage?.setItem("hx_session_expired", "1");
   } catch {
@@ -59,20 +61,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await apiFetch(path, { ...init, headers });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    const msg = typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail);
-    throw new Error(msg || "请求失败");
-  }
+  if (!res.ok) await throwApiError(res);
   if (res.status === 204) return null as T;
   try {
     return await res.json();
   } catch {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Invalid JSON response (status ${res.status}): ${text.slice(0, 200)}`);
+    throw new Error(INVALID_JSON_MESSAGE);
   }
 }
 
@@ -84,14 +81,10 @@ async function requestText(path: string, init: RequestInit = {}): Promise<string
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const res = await apiFetch(path, { ...init, headers });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    const msg = typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail);
-    throw new Error(msg || "请求失败");
-  }
+  if (!res.ok) await throwApiError(res);
   return res.text();
 }
 
@@ -103,14 +96,10 @@ async function requestBlob(path: string, init: RequestInit = {}): Promise<Blob> 
   if (token) headers["Authorization"] = `Bearer ${token}`;
   const res = await apiFetch(path, { ...init, headers });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    const msg = typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail);
-    throw new Error(msg || "请求失败");
-  }
+  if (!res.ok) await throwApiError(res);
   return res.blob();
 }
 
@@ -147,16 +136,12 @@ async function streamRefresh(
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 401 && token) {
-    handleSessionExpired();
+    handleSessionExpired(token);
     throw new Error("登录已过期，请重新登录");
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    const msg = typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail);
-    throw new Error(msg || "请求失败");
-  }
+  if (!res.ok) await throwApiError(res);
   const reader = res.body?.getReader();
-  if (!reader) throw new Error("No response body");
+  if (!reader) throw new Error(EMPTY_BODY_MESSAGE);
   const decoder = new TextDecoder();
   let buffer = "";
   while (true) {
@@ -221,16 +206,12 @@ async function subscribePatrol(onEvent: (event: PatrolStreamEvent) => void): Pro
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 401 && token) {
-      handleSessionExpired();
+      handleSessionExpired(token);
       throw new Error("登录已过期，请重新登录");
     }
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: res.statusText }));
-      const msg = typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail);
-      throw new Error(msg || "请求失败");
-    }
+    if (!res.ok) await throwApiError(res);
     const reader = res.body?.getReader();
-    if (!reader) throw new Error("No response body");
+    if (!reader) throw new Error(EMPTY_BODY_MESSAGE);
     const decoder = new TextDecoder();
     let buffer = "";
     for (;;) {

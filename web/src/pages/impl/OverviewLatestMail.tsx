@@ -1,4 +1,13 @@
 import { Badge } from "@hx/ui/ui/badge";
+import { Empty, EmptyMedia, EmptyTitle } from "@hx/ui/ui/empty";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from "@hx/ui/ui/item";
 import React from "react";
 import { IconKey, IconMail } from "../../components/icons";
 import type { LatestMailMessage } from "../../types";
@@ -20,71 +29,69 @@ export const OverviewLatestMail: React.FC<OverviewLatestMailProps> = ({
   messages,
   selectedEmailId,
   onSelectEmail,
-}) => (
-  <div className="min-w-0">
-    {messages.length === 0 ? (
-      <div className="py-16 px-5 text-center">
-        <IconMail size={24} className="mx-auto text-gh-text-muted" />
-        <div className="mt-3 text-sm text-gh-text-secondary">尚未收取邮件</div>
-      </div>
-    ) : (
-      <div className="divide-y divide-gh-border/50">
-        {messages.map((message: LatestMailMessage) => {
-          const isSelected: boolean = selectedEmailId === message.usable_email_id;
-          return (
-            <button
-              key={message.id}
-              type="button"
-              onClick={() => onSelectEmail(message.usable_email_id)}
-              className={`w-full min-w-0 px-5 py-3 text-left transition-colors ${
-                isSelected ? "bg-gh-accent/10" : "hover:bg-gh-border/25"
-              }`}
-            >
-              <span className="flex items-start gap-3 min-w-0">
-                <span className="mt-0.5 w-8 h-8 rounded-md bg-gh-accent/10 text-gh-accent flex items-center justify-center shrink-0">
-                  <IconMail size={14} />
+}) => {
+  if (messages.length === 0) {
+    return (
+      <Empty size="compact" animate="fade" className="py-16">
+        <EmptyMedia variant="icon">
+          <IconMail size={20} />
+        </EmptyMedia>
+        <EmptyTitle as="p">尚未收取邮件</EmptyTitle>
+      </Empty>
+    );
+  }
+  return (
+    <ItemGroup roving size="lg" className="gap-1 p-2">
+      {messages.map((message: LatestMailMessage) => (
+        <Item
+          key={message.id}
+          asChild
+          interactive
+          active={selectedEmailId === message.usable_email_id}
+          className="items-start"
+        >
+          <button type="button" onClick={() => onSelectEmail(message.usable_email_id)}>
+            <ItemMedia variant="icon" className="mt-0.5 rounded-md bg-brand-soft text-brand">
+              <IconMail size={14} />
+            </ItemMedia>
+            <ItemContent className="gap-0.5">
+              <span className="flex min-w-0 items-center gap-2">
+                <ItemTitle className="truncate">{message.subject || "(无主题)"}</ItemTitle>
+                {message.folder === "junk" && (
+                  <Badge
+                    variant="outline"
+                    title="该邮件来自垃圾邮件箱"
+                    className="shrink-0 border-warning/30 bg-warning/10 text-warning"
+                  >
+                    垃圾邮件
+                  </Badge>
+                )}
+                {message.verification_code && (
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-warning">
+                    <IconKey size={11} /> {message.verification_code}
+                  </span>
+                )}
+              </span>
+              <ItemDescription>
+                {message.from_address || "未知发件人"} · {bodyPreview(message)}
+              </ItemDescription>
+              <span className="mt-1 flex min-w-0 items-center gap-2">
+                <span className="truncate font-mono text-xs text-muted-foreground">
+                  {message.address}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 min-w-0">
-                    <span className="text-sm font-medium text-gh-text truncate">
-                      {message.subject || "(无主题)"}
-                    </span>
-                    {message.folder === "junk" && (
-                      <span
-                        title="该邮件来自垃圾邮件箱"
-                        className="inline-flex shrink-0 items-center rounded-sm px-1 py-px text-[10px] font-medium bg-[#d29922]/15 text-[#d29922]"
-                      >
-                        垃圾邮件
-                      </span>
-                    )}
-                    {message.verification_code && (
-                      <span className="inline-flex items-center gap-1 text-xs font-mono text-gh-warning shrink-0">
-                        <IconKey size={11} /> {message.verification_code}
-                      </span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-gh-text-secondary truncate">
-                    {message.from_address || "未知发件人"} · {bodyPreview(message)}
-                  </span>
-                  <span className="mt-1.5 flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] font-mono text-gh-text-muted truncate">
-                      {message.address}
-                    </span>
-                    {message.group && (
-                      <Badge variant="outline" style={tint(message.group.color || "#6e7681")}>
-                        {message.group.name}
-                      </Badge>
-                    )}
-                    <span className="ml-auto text-[11px] text-gh-text-muted whitespace-nowrap">
-                      {formatRelativeTime(message.received_at)}
-                    </span>
-                  </span>
+                {message.group && (
+                  <Badge variant="outline" style={tint(message.group.color)}>
+                    {message.group.name}
+                  </Badge>
+                )}
+                <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground">
+                  {formatRelativeTime(message.received_at)}
                 </span>
               </span>
-            </button>
-          );
-        })}
-      </div>
-    )}
-  </div>
-);
+            </ItemContent>
+          </button>
+        </Item>
+      ))}
+    </ItemGroup>
+  );
+};

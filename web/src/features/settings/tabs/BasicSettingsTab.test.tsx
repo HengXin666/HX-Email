@@ -115,3 +115,21 @@ test("shows a hint when self-update is not available", async () => {
   expect(await screen.findByText("自动更新未启用, 请先配置")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /立即更新/ })).not.toBeInTheDocument();
 });
+
+test("non-admins do not get system-wide refresh settings they cannot save", async () => {
+  render(
+    <BasicSettingsTab
+      settings={{}}
+      setSetting={vi.fn()}
+      toast={vi.fn()}
+      user={{ is_admin: false, username: "bob" }}
+      accounts={[]}
+    />,
+  );
+
+  expect(await screen.findByText("立即全局刷新凭证")).toBeInTheDocument();
+  expect(screen.queryByLabelText(/批量刷新错峰上限/)).toBeNull();
+  expect(screen.queryByLabelText(/全局刷新并发数/)).toBeNull();
+  expect(screen.queryByLabelText(/定时刷新间隔/)).toBeNull();
+  expect(screen.queryByText("后台定时随机刷新")).toBeNull();
+});

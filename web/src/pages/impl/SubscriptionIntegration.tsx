@@ -1,13 +1,24 @@
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@hx/ui/ui/card";
+import { CopyField } from "@hx/ui/ui/copy-field";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@hx/ui/ui/item";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@hx/ui/ui/tabs";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../api/client";
-import { IconCheck, IconCopy, IconKey, IconTrash } from "../../components/icons";
+import { IconKey, IconTrash } from "../../components/icons";
 import type { RouterApiKey, RouterSubscription } from "../../types/messaging";
-import { copyToClipboard } from "../../utils/clipboard";
+import { errorText } from "../messaging/error_text";
 import { DEFAULT_SCOPES, KeyScopeEditor, ScopePicker } from "./RouterKeyScopes";
 import { buildSnippets } from "./subscription_snippets";
 
@@ -16,26 +27,7 @@ interface Props {
   webhookSecret?: string;
 }
 
-const CopyIcon: React.FC<{ text: string }> = ({ text }) => {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      aria-label="复制"
-      className="text-gh-text-muted hover:text-gh-text p-1"
-      onClick={async () => {
-        if (!(await copyToClipboard(text))) {
-          toast.error("复制失败，请手动复制");
-          return;
-        }
-        setDone(true);
-        setTimeout(() => setDone(false), 1500);
-      }}
-    >
-      {done ? <IconCheck size={12} className="text-gh-success" /> : <IconCopy size={12} />}
-    </button>
-  );
-};
+const copyFailed = () => toast.error("复制失败，请手动复制");
 
 /** Router API keys plus copy-paste snippets bound to the selected subscription. */
 export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecret = "" }) => {
@@ -50,7 +42,7 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       const data = await api.listRouterKeys();
       setKeys(data.keys.filter((key) => !key.revoked_at));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "读取密钥失败");
+      toast.error(errorText(error, "读取密钥失败"));
     }
   }, []);
 
@@ -65,7 +57,7 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       toast.success("已创建，密钥只显示这一次");
       await loadKeys();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "创建失败");
+      toast.error(errorText(error, "创建失败"));
     }
   };
 
@@ -74,7 +66,7 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       await api.updateRouterKeyScopes(id, next);
       await loadKeys();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "修改权限失败");
+      toast.error(errorText(error, "修改权限失败"));
     }
   };
 
@@ -83,7 +75,7 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
       await api.revokeRouterKey(id);
       await loadKeys();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "吊销失败");
+      toast.error(errorText(error, "吊销失败"));
     }
   };
 
@@ -101,87 +93,98 @@ export const SubscriptionIntegration: React.FC<Props> = ({ selected, webhookSecr
   const current = snippets.find((item) => item.key === tab) ?? snippets[0];
 
   return (
-    <Card className="block py-0 p-4 space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-gh-text">快速对接</h3>
-        <p className="text-xs text-gh-text-secondary mt-1">
+    <Card className="gap-4 py-4">
+      <CardHeader className="px-4">
+        <CardTitle className="text-sm">快速对接</CardTitle>
+        <CardDescription className="text-xs">
           给 Agent 发一把 hxr_ 路由密钥（按勾选的权限读写消息，任何权限都不能管理密钥或解除熔断），
           再把下面的代码贴过去。{selected ? `已代入订阅 #${selected.id}。` : "先在左边选一个订阅。"}
-        </p>
-      </div>
-
-      <div className="flex items-end gap-2">
-        <Field label="密钥名称">
-          <Input
-            value={keyName}
-            onChange={(event) => setKeyName(event.target.value)}
-            className="w-40"
-          />
-        </Field>
-        <Button variant="default" size="sm" onClick={createKey} disabled={scopes.length === 0}>
-          {<IconKey size={12} />}
-          新建路由密钥
-        </Button>
-      </div>
-      <ScopePicker value={scopes} onChange={setScopes} idPrefix="new-key" />
-      {issued && (
-        <div className="flex items-center gap-2 rounded-md border border-gh-success/40 bg-gh-success/10 px-3 py-2">
-          <code
-            className="text-xs font-mono text-gh-text break-all flex-1"
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4 px-4">
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createKey();
+          }}
+        >
+          <Field label="密钥名称" className="w-40">
+            <Input value={keyName} onChange={(event) => setKeyName(event.target.value)} />
+          </Field>
+          <Button type="submit" size="sm" disabled={scopes.length === 0}>
+            <IconKey size={12} />
+            新建路由密钥
+          </Button>
+        </form>
+        <ScopePicker value={scopes} onChange={setScopes} idPrefix="new-key" />
+        {issued && (
+          <CopyField
+            aria-label="新路由密钥"
+            value={issued}
+            size="sm"
             data-testid="issued-key"
-          >
-            {issued}
-          </code>
-          <CopyIcon text={issued} />
-        </div>
-      )}
-      {keys.length > 0 && (
-        <ul className="space-y-1">
-          {keys.map((key) => (
-            <li key={key.id} className="flex items-center gap-2 text-xs text-gh-text-secondary">
-              <code className="font-mono text-gh-text">{key.key_prefix}…</code>
-              <span>{key.name}</span>
-              <span>{key.last_used_at ? `最近使用 ${key.last_used_at}` : "未使用"}</span>
-              <span className="flex-1">
-                <KeyScopeEditor keyId={key.id} scopes={key.scopes ?? []} onSave={saveScopes} />
-              </span>
-              <button
-                type="button"
-                aria-label={`吊销 ${key.name}`}
-                className="text-gh-text-muted hover:text-gh-danger p-1"
-                onClick={() => revokeKey(key.id)}
-              >
-                <IconTrash size={12} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+            onCopyError={copyFailed}
+          />
+        )}
+        {keys.length > 0 && (
+          <ItemGroup size="sm" className="gap-1">
+            {keys.map((key) => (
+              <Item key={key.id} size="sm" variant="muted" className="flex-wrap">
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="flex flex-wrap items-center gap-2">
+                    <code className="font-mono">{key.key_prefix}…</code>
+                    <span>{key.name}</span>
+                  </ItemTitle>
+                  <ItemDescription>
+                    {key.last_used_at ? `最近使用 ${key.last_used_at}` : "未使用"}
+                  </ItemDescription>
+                  <div className="text-xs text-muted-foreground">
+                    <KeyScopeEditor keyId={key.id} scopes={key.scopes ?? []} onSave={saveScopes} />
+                  </div>
+                </ItemContent>
+                <ItemActions reveal="always">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`吊销 ${key.name}`}
+                    onClick={() => void revokeKey(key.id)}
+                  >
+                    <IconTrash size={12} />
+                  </Button>
+                </ItemActions>
+              </Item>
+            ))}
+          </ItemGroup>
+        )}
 
-      <div className="flex flex-wrap gap-1 border-b border-gh-border">
-        {snippets.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setTab(item.key)}
-            className={`px-3 py-1.5 text-xs border-b-2 ${
-              item.key === current.key
-                ? "border-gh-accent text-gh-accent"
-                : "border-transparent text-gh-text-muted hover:text-gh-text"
-            }`}
+        <Tabs value={current.key} onValueChange={setTab}>
+          <TabsList
+            variant="line"
+            className="flex-wrap group-data-[orientation=horizontal]/tabs:h-auto"
           >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div className="relative rounded-lg border border-gh-border bg-gh-canvas-inset">
-        <div className="absolute right-2 top-2">
-          <CopyIcon text={current.code} />
-        </div>
-        <pre className="p-3 pr-8 text-xs font-mono text-gh-text overflow-x-auto leading-relaxed">
-          <code>{current.code}</code>
-        </pre>
-      </div>
+            {snippets.map((item) => (
+              <TabsTrigger key={item.key} value={item.key}>
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {snippets.map((item) => (
+            <TabsContent key={item.key} value={item.key} className="pt-2">
+              <CopyField
+                aria-label={item.label}
+                copyLabel={`复制${item.label}`}
+                value={item.code}
+                multiline
+                maxHeight={420}
+                variant="muted"
+                wrap="anywhere"
+                onCopyError={copyFailed}
+              />
+            </TabsContent>
+          ))}
+        </Tabs>
+      </CardContent>
     </Card>
   );
 };

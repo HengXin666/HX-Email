@@ -1,59 +1,72 @@
-import React from "react";
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import { Label } from "@hx/ui/ui/label";
+import { motion } from "framer-motion";
+import React, { useId } from "react";
 
-interface FloatingInputProps {
-  label: string;
-  ariaLabel?: string;
-  type?: string;
-  value: string;
-  disabled: boolean;
-  autoFocus?: boolean;
-  error?: string;
-  onChange: (value: string) => void;
+const PANEL_FULL = 560;
+const PANEL_SHRUNK = 430;
+
+function slideDuration(): number {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  return reduce ? 0 : 0.25;
 }
 
-export const FloatingInput: React.FC<FloatingInputProps> = ({
-  label,
-  ariaLabel,
-  type = "text",
-  value,
-  disabled,
-  autoFocus,
-  error = "",
-  onChange,
-}) => (
-  <div className="relative mb-9 w-full">
-    <input
-      aria-label={ariaLabel ?? label}
-      type={type}
-      placeholder={label}
-      value={value}
-      autoFocus={autoFocus}
-      tabIndex={disabled ? -1 : 0}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}
-      className="peer h-9 w-full rounded-lg border-0 bg-transparent px-4 text-base text-[#f6f9ff] outline outline-[1.5px] outline-[#c8c8dc] transition placeholder:text-[#afb4be] focus:outline-[#e0e5f0] focus:placeholder:opacity-0 disabled:cursor-default"
-    />
-    <span className="pointer-events-none absolute left-0 top-0 text-xs font-bold text-[#f6f9ff] opacity-0 transition-all duration-300 peer-focus:-top-5 peer-focus:opacity-100 peer-[&:not(:placeholder-shown)]:-top-5 peer-[&:not(:placeholder-shown)]:opacity-100">
-      {label}
-    </span>
-    {error && (
-      <div className="absolute right-0 top-10 whitespace-nowrap text-right text-xs font-bold text-[#e93a3a]">
-        {error}
-      </div>
-    )}
-  </div>
+/** 毛玻璃表单卡: 激活时撑满, 未激活时缩小淡出并不可交互 */
+export const AuthPanel: React.FC<{
+  active: boolean;
+  fullHeight?: number;
+  children: React.ReactNode;
+}> = ({ active, fullHeight = PANEL_FULL, children }) => (
+  <motion.div
+    initial={false}
+    animate={{
+      height: active ? fullHeight : PANEL_SHRUNK,
+      opacity: active ? 1 : 0.58,
+      scale: active ? 1 : 0.96,
+    }}
+    transition={{ duration: slideDuration(), ease: "easeInOut" }}
+    className={`${active ? "z-30 shadow-2xl" : "pointer-events-none z-10"} mx-2 flex w-full max-w-[400px] flex-col justify-center rounded-xl border bg-card/80 px-10 py-10 text-card-foreground backdrop-blur-xl`}
+    style={{ height: active ? fullHeight : PANEL_SHRUNK }}
+    aria-hidden={!active}
+    inert={!active}
+  >
+    {children}
+  </motion.div>
 );
 
-export const AuthButton: React.FC<{
-  children: React.ReactNode;
-  disabled: boolean;
-  loading: boolean;
-}> = ({ children, disabled, loading }) => (
-  <button
-    type="submit"
-    disabled={disabled || loading}
-    className="h-9 w-full cursor-pointer border border-[#1cff5c87] bg-[#2dcd3a32] text-lg text-[#c1ff18ce] transition duration-300 hover:border-[#da0aff87] hover:bg-[#19fc7f73] hover:text-[#edff29] disabled:cursor-not-allowed disabled:border-[#fffb1c87] disabled:bg-[#bb323273] disabled:text-[#ecff18a4]"
+export const AuthPanelSlider: React.FC<{ onRight: boolean; children: React.ReactNode }> = ({
+  onRight,
+  children,
+}) => (
+  <motion.div
+    initial={false}
+    animate={{
+      left: onRight ? `calc(100% - ${PANEL_SHRUNK}px)` : 0,
+      borderRadius: onRight ? "0 12px 12px 0" : "12px 0 0 12px",
+    }}
+    transition={{ duration: slideDuration(), ease: "easeInOut" }}
+    className="absolute top-1/2 z-20 hidden size-[430px] -translate-y-1/2 overflow-hidden border shadow-2xl md:block"
   >
-    {loading ? "处理中..." : children}
-  </button>
+    {children}
+  </motion.div>
 );
+
+export const CheckOption: React.FC<{
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}> = ({ label, checked, onCheckedChange }) => {
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+      />
+      <Label htmlFor={id} className="cursor-pointer text-xs font-normal">
+        {label}
+      </Label>
+    </div>
+  );
+};

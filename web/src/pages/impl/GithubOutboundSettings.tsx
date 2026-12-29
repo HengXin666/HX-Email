@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../api/client";
 import type { MessagingInstance, RouterActionSpec } from "../../types/messaging";
+import { errorText } from "../messaging/error_text";
 
 const DISABLED_ACTIONS_KEY: string = "disabled_actions";
 // message_send 也是控制台发送的入口, 不在这里关
@@ -20,10 +21,6 @@ export function parseDisabled(raw: string | undefined): Set<string> {
 
 export function serializeDisabled(disabled: ReadonlySet<string>): string {
   return [...disabled].sort().join(",");
-}
-
-function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 interface Props {
@@ -81,9 +78,9 @@ export function GithubOutboundSettings({ instance, platform = "github" }: Props)
   if (actions.length === 0) return null;
 
   return (
-    <div>
-      <div className="mb-1.5 text-xs font-medium text-gh-text-muted">出站动作</div>
-      <p className="mb-2 text-xs text-gh-text-secondary">
+    <fieldset>
+      <legend className="mb-1.5 text-xs font-medium text-muted-foreground">出站动作</legend>
+      <p className="mb-2 text-xs text-muted-foreground">
         关掉的动作经 action_invoke 调用时直接被拒绝; 发消息 (message_send) 不受影响.
       </p>
       <div className="space-y-2">
@@ -91,7 +88,7 @@ export function GithubOutboundSettings({ instance, platform = "github" }: Props)
           <div key={spec.name} className="flex items-start justify-between gap-2">
             <Field
               orientation="horizontal"
-              label={<span className="font-mono text-xs text-gh-text">{spec.name}</span>}
+              label={<span className="font-mono text-xs text-foreground">{spec.name}</span>}
             >
               <Checkbox
                 checked={!disabled.has(spec.name)}
@@ -99,12 +96,12 @@ export function GithubOutboundSettings({ instance, platform = "github" }: Props)
                 onCheckedChange={(state) => void toggle(spec.name, state === true)}
               />
             </Field>
-            <span className="text-right text-xs text-gh-text-muted">
+            <span className="text-right text-xs text-muted-foreground">
               {spec.requires.join(", ")}
             </span>
           </div>
         ))}
       </div>
-    </div>
+    </fieldset>
   );
 }

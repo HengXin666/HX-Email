@@ -18,6 +18,7 @@ Decision-ID: web-file-line-ratchet
 `scripts/verify.sh` 跑 `scripts/check_web_lines.py`: `web/src` 下 ts/tsx/css 超过 500 行即失败;
 `scripts/web_lines_allowlist.txt` 记存量超限文件及其行数, 只许变少. 文件变短时门禁要求同步调低白名单,
 降到 500 以下要求删条目, 所以白名单只会收缩
+页面迁移合并后白名单已清空 (只留表头注释), 空白名单是合法状态, 之后任何超限文件都直接失败
 
 ## Alternatives considered
 

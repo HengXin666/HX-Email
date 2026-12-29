@@ -19,18 +19,18 @@ export function GoogleOAuthControls({ accountId, email, onAuthorized }: GoogleOA
   const [configReady, setConfigReady] = useState(false);
 
   return (
-    <div className="rounded-lg border border-gh-accent/30 bg-gh-accent/5 p-3 space-y-3">
+    <div className="rounded-lg border border-brand/30 bg-brand/5 p-3 space-y-3">
       <div className="flex items-start gap-2">
-        <IconKey size={15} className="mt-0.5 text-gh-accent" />
+        <IconKey size={15} className="mt-0.5 text-brand" />
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-gh-text">Google 一键授权</div>
-          <div className="mt-0.5 text-xs leading-relaxed text-gh-text-secondary">
+          <div className="text-sm font-semibold text-foreground">Google 一键授权</div>
+          <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
             生成授权链接后自行复制打开，授权完成会自动保存并刷新 Gmail Token。
             <a
               href="https://console.cloud.google.com/apis/credentials"
               target="_blank"
               rel="noreferrer"
-              className="ml-1 text-gh-accent hover:underline"
+              className="ml-1 text-brand hover:underline"
             >
               打开 Google Cloud 凭据
             </a>

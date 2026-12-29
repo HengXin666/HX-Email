@@ -27,9 +27,15 @@ export const platformsApi = {
 
   deletePlatform: (id: number) => request<void>(`/platforms/${id}`, { method: "DELETE" }),
 
-  listBindings: (emailId: number) =>
+  listAllBindings: () =>
+    request<{ platform_bindings: PlatformBinding[] }>("/platform-bindings").then(
+      (r) => r.platform_bindings,
+    ),
+
+  listBindings: (emailId: number, signal?: AbortSignal) =>
     request<{ platform_bindings: PlatformBinding[] }>(
       `/usable-emails/${emailId}/platform-bindings`,
+      { signal },
     ).then((r) => r.platform_bindings),
 
   createBinding: (emailId: number, platform_id: number, status = "active", notes = "") =>

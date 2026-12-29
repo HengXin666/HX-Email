@@ -49,7 +49,7 @@ export const PlatformLogo: React.FC<PlatformLogoProps> = ({
       className={`${SIZE_CLASSES[size]} border flex items-center justify-center shrink-0 overflow-hidden ${className}`}
       style={{
         backgroundColor: brand.backgroundColor,
-        borderColor: `${brand.accentColor}55`,
+        borderColor: `color-mix(in oklch, ${brand.accentColor} 33%, transparent)`,
         color: brand.accentColor,
       }}
       title={brand.label}

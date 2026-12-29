@@ -59,7 +59,9 @@ def test_users_only_see_usable_emails_in_their_own_workspace(tmp_path):
                 "notify_enabled": True,
                 "last_refresh_at": None,
             }
-        ]
+        ],
+        "total": 1,
+        "truncated": False,
     }
     assert bob_list.json() == {
         "usable_emails": [
@@ -75,7 +77,9 @@ def test_users_only_see_usable_emails_in_their_own_workspace(tmp_path):
                 "notify_enabled": True,
                 "last_refresh_at": None,
             }
-        ]
+        ],
+        "total": 1,
+        "truncated": False,
     }
 
 

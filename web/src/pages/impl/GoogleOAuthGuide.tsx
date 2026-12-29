@@ -19,25 +19,22 @@ interface GuideStepProps {
 
 function GuideStep({ number, title, children, isComplete = false }: GuideStepProps) {
   return (
-    <details
-      className="group rounded-md border border-gh-border bg-gh-canvas-inset"
-      open={number === 1}
-    >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium text-gh-text transition-colors hover:bg-gh-border/20 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gh-accent/60">
+    <details className="group rounded-md border border-border bg-muted" open={number === 1}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-border/20 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand/60">
         <span
           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${
             isComplete
-              ? "border-gh-success/50 bg-gh-success/10 text-gh-success"
-              : "border-gh-border bg-gh-canvas text-gh-text-muted"
+              ? "border-success/50 bg-success/10 text-success"
+              : "border-border bg-background text-muted-foreground"
           }`}
         >
           {isComplete ? <IconCheck size={11} /> : number}
         </span>
         <span className="flex-1">{title}</span>
-        <span className="text-[10px] text-gh-text-secondary group-open:hidden">展开</span>
-        <span className="hidden text-[10px] text-gh-text-secondary group-open:inline">收起</span>
+        <span className="text-[10px] text-muted-foreground group-open:hidden">展开</span>
+        <span className="hidden text-[10px] text-muted-foreground group-open:inline">收起</span>
       </summary>
-      <div className="border-t border-gh-border px-3 py-2.5 text-xs leading-relaxed text-gh-text-secondary">
+      <div className="border-t border-border px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
         {children}
       </div>
     </details>
@@ -53,8 +50,8 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
   return (
     <div className="space-y-2" aria-label="Google OAuth 创建向导">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold text-gh-text">创建 Google OAuth 客户端</div>
-        <span className="rounded-full border border-gh-border px-2 py-0.5 text-[10px] text-gh-text-secondary">
+        <div className="text-xs font-semibold text-foreground">创建 Google OAuth 客户端</div>
+        <span className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">
           首次配置约 5 分钟
         </span>
       </div>
@@ -65,7 +62,7 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
           href="https://console.cloud.google.com/projectcreate"
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-flex items-center gap-1 text-gh-accent hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-brand hover:underline"
         >
           <IconLink size={11} /> 打开项目创建页
         </a>
@@ -76,18 +73,18 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
           <li>在 Google Auth Platform 填写应用名称和支持邮箱。</li>
           <li>个人 Gmail 选择 External；Testing 时把需要授权的 Gmail 加入 Test users。</li>
           <li>
-            在 Data Access 添加 <code className="text-gh-text">openid</code>、
-            <code className="text-gh-text">email</code> 和下方 Gmail Scope。
+            在 Data Access 添加 <code className="text-foreground">openid</code>、
+            <code className="text-foreground">email</code> 和下方 Gmail Scope。
           </li>
         </ol>
-        <div className="mt-2 flex items-center gap-2 rounded-sm border border-gh-border bg-gh-canvas px-2 py-1.5">
-          <code className="min-w-0 flex-1 truncate text-[11px] text-gh-accent">
+        <div className="mt-2 flex items-center gap-2 rounded-sm border border-border bg-background px-2 py-1.5">
+          <code className="min-w-0 flex-1 truncate text-[11px] text-brand">
             {GOOGLE_MAIL_SCOPE}
           </code>
           <button
             type="button"
             onClick={() => void handleCopy(GOOGLE_MAIL_SCOPE, "Gmail Scope")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-[11px] text-gh-text-muted transition-colors hover:bg-gh-border/40 hover:text-gh-text focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gh-accent/60"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-border/40 hover:text-foreground focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand/60"
             aria-label="复制 Gmail Scope"
           >
             <IconCopy size={11} /> 复制
@@ -97,7 +94,7 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
           href="https://console.cloud.google.com/auth/overview"
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-flex items-center gap-1 text-gh-accent hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-brand hover:underline"
         >
           <IconLink size={11} /> 打开 Google Auth Platform
         </a>
@@ -108,12 +105,12 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
           在 Clients 中创建 OAuth client，Application type 选择 Web
           application，并将下方地址原样加入 Authorized redirect URIs。
         </p>
-        <div className="mt-2 flex items-center gap-2 rounded-sm border border-gh-border bg-gh-canvas px-2 py-1.5">
-          <code className="min-w-0 flex-1 break-all text-[11px] text-gh-accent">{redirectUri}</code>
+        <div className="mt-2 flex items-center gap-2 rounded-sm border border-border bg-background px-2 py-1.5">
+          <code className="min-w-0 flex-1 break-all text-[11px] text-brand">{redirectUri}</code>
           <button
             type="button"
             onClick={() => void handleCopy(redirectUri, "回调地址")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-[11px] text-gh-text-muted transition-colors hover:bg-gh-border/40 hover:text-gh-text focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gh-accent/60"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-border/40 hover:text-foreground focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand/60"
             aria-label="复制回调地址"
           >
             <IconCopy size={11} /> 复制
@@ -123,7 +120,7 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
           href="https://console.cloud.google.com/auth/clients"
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-flex items-center gap-1 text-gh-accent hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-brand hover:underline"
         >
           <IconLink size={11} /> 打开 OAuth Clients
         </a>
@@ -133,7 +130,7 @@ export function GoogleOAuthGuide({ redirectUri, hasSavedConfig }: GoogleOAuthGui
         <p>将创建结果填入下方并保存。随后点击“使用 Google 授权”，务必选择当前邮箱对应的账号。</p>
       </GuideStep>
 
-      <div className="flex gap-2 rounded-md border border-gh-warning/40 bg-gh-warning/10 px-3 py-2 text-[11px] leading-relaxed text-gh-warning">
+      <div className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[11px] leading-relaxed text-warning">
         <IconAlertTriangle size={13} className="mt-0.5 shrink-0" />
         <span>
           External + Testing 模式的邮件授权和 refresh token 会在 7 天后失效。长期运行需要切换到 In

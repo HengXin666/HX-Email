@@ -29,6 +29,7 @@ from hx_email.server.workspace.platforms import (
     create_platform,
     create_platform_binding,
     delete_platform,
+    list_all_platform_bindings,
     list_platform_bindings,
     list_platforms,
     suggest_platform_candidates,
@@ -194,6 +195,17 @@ def register_platform_binding_routes(router: APIRouter, settings: Settings) -> N
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Usable email not found"
             )
+        return {"platform_bindings": [serialize_platform_binding(binding) for binding in bindings]}
+
+    @router.get("/platform-bindings")
+    def get_all_user_platform_bindings(
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> dict[str, list[dict[str, object]]]:
+        """平台页一次取全部绑定.
+        .agents/notes/implemented/bug-fix/2026-12-29-platform-bindings-batch.md
+        """
+        user = require_user(settings, authorization)
+        bindings = list_all_platform_bindings(settings, user.id)
         return {"platform_bindings": [serialize_platform_binding(binding) for binding in bindings]}
 
     @router.put("/platform-bindings/{binding_id}")

@@ -9,7 +9,11 @@ from hx_email.api.schemas import (
     EmailAccountCreate,
     RemarkUpdate,
 )
-from hx_email.api.serializers import serialize_email_account, serialize_usable_email
+from hx_email.api.serializers import (
+    serialize_email_account,
+    serialize_email_account_brief,
+    serialize_usable_email,
+)
 from hx_email.config import Settings
 from hx_email.server.mail.email_accounts import (
     DuplicateUsableEmailError,
@@ -30,6 +34,11 @@ from hx_email.server.mail.impl.accounts import (
 )
 from hx_email.server.mail.impl.accounts.account_helpers import InvalidPrimaryAddressError
 from hx_email.server.mail.impl.patrol.options import assert_group_allows_provider
+
+# view=brief 每行约为完整行的一半且不带凭证, 允许单页更大以减少往返
+# .agents/notes/implemented/architecture/2026-12-29-account-list-brief-view.md
+FULL_MAX_PAGE_SIZE: int = 200
+BRIEF_MAX_PAGE_SIZE: int = 1000
 
 
 # 空密码 = 不修改 (只写语义)
@@ -92,8 +101,10 @@ def register_email_account_routes(router: APIRouter, settings: Settings) -> None
         tag_ids: str | None = None,
         min_age_days: int | None = None,
         max_age_days: int | None = None,
+        view: str | None = None,
     ) -> dict[str, object]:
         user = require_user(settings, authorization)
+        brief: bool = view == "brief"
         if (min_age_days is not None and min_age_days < 0) or (
             max_age_days is not None and max_age_days < 0
         ):
@@ -121,10 +132,12 @@ def register_email_account_routes(router: APIRouter, settings: Settings) -> None
             tag_ids=parsed_tag_ids,
             min_age_days=min_age_days,
             max_age_days=max_age_days,
+            max_page_size=BRIEF_MAX_PAGE_SIZE if brief else FULL_MAX_PAGE_SIZE,
         )
+        serialize = serialize_email_account_brief if brief else serialize_email_account
         total_pages = max(1, (result.total_count + result.page_size - 1) // result.page_size)
         return {
-            "accounts": [serialize_email_account(a) for a in result.accounts],
+            "accounts": [serialize(a) for a in result.accounts],
             "pagination": {
                 "page": result.page,
                 "page_size": result.page_size,

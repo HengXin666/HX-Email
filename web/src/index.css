@@ -1,5 +1,9 @@
-@import "tailwindcss";
-@import "@hx/ui/tailwind.css";
+/* 只扫 src 和打进包的 @hx/ui 模块; 样式层与 @hx/ui/tailwind.css 相同, 见 vite.config.ts hxUiSources */
+@import "tailwindcss" source(none);
+@source "./";
+@import "../node_modules/@hx/ui/dist/styles/theme.css";
+@import "../node_modules/@hx/ui/dist/components/ui/spin.css";
+@import "./hx-ui-sources.css";
 
 @font-face {
   font-family: "Noto Sans SC";
@@ -25,29 +29,11 @@
   font-display: swap;
 }
 
-/* gh-* 过渡桥: 旧页面类名映射到 HX-UI 令牌, 页面迁移完即删 (决策 web-hx-ui-foundation) */
 @theme inline {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, "PingFang SC",
     "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-
-  --color-gh-canvas: var(--background);
-  --color-gh-canvas-subtle: var(--card);
-  --color-gh-canvas-inset: var(--muted);
-  --color-gh-border: var(--border);
-  --color-gh-border-muted: var(--border);
-  --color-gh-text: var(--foreground);
-  --color-gh-text-muted: var(--muted-foreground);
-  --color-gh-text-secondary: var(--muted-foreground);
-  --color-gh-accent: var(--brand);
-  --color-gh-accent-muted: var(--brand-soft);
-  --color-gh-success: var(--success);
-  --color-gh-danger: var(--destructive);
-  --color-gh-warning: var(--warning);
-  --color-gh-purple: var(--chart-1);
-  --color-gh-pink: var(--chart-4);
-  --color-gh-orange: var(--chart-3);
 }
 
 html,

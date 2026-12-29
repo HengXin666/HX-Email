@@ -19,6 +19,16 @@ vi.mock("framer-motion", () => ({
   },
 }));
 
+// jsdom 没有 ResizeObserver; @hx/ui Checkbox 要用
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  },
+);
+
 afterEach(() => {
   window.localStorage.clear();
   vi.restoreAllMocks();
@@ -42,8 +52,8 @@ test("renders the all-web login experience", () => {
   const loginButtons = screen.getAllByRole("button", { name: "登录" });
   expect(loginButtons).toHaveLength(1);
   expect(loginButtons[0]).toBeDisabled();
-  expect(screen.getByRole("checkbox", { name: "记住密码" })).toBeInTheDocument();
-  expect(screen.getByRole("checkbox", { name: "自动登录" })).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "记住用户名" })).toBeChecked();
+  expect(screen.queryByRole("checkbox", { name: "自动登录" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "去注册" })).toBeEnabled();
 });
 

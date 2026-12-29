@@ -17,8 +17,8 @@ interface PlatformBrand {
 }
 
 const FAVICON_SIZE = 128;
-const FALLBACK_ACCENT = "#8b949e";
-const FALLBACK_BACKGROUND = "#30363d";
+const FALLBACK_ACCENT = "var(--muted-foreground)";
+const FALLBACK_BACKGROUND = "var(--muted)";
 
 export const PRESET_PLATFORMS: readonly PlatformPreset[] = [
   {

@@ -1,8 +1,25 @@
 import { Badge } from "@hx/ui/ui/badge";
 import { Button } from "@hx/ui/ui/button";
-import { Card } from "@hx/ui/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@hx/ui/ui/card";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@hx/ui/ui/item";
 import { Spin } from "@hx/ui/ui/spin";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import type React from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconCheck, IconGithub, IconLink, IconRefresh } from "../../components/icons";
@@ -12,7 +29,7 @@ import type {
   GithubVerifyResult,
   MessagingInstance,
 } from "../../types/messaging";
-import { tint } from "../../utils/tint";
+import { errorText } from "../messaging/error_text";
 import { GithubOutboundSettings } from "./GithubOutboundSettings";
 
 const GITHUB_KIND: string = "github";
@@ -58,8 +75,7 @@ function submitManifest(start: GithubManifestStart): void {
   form.submit();
 }
 
-function readCallbackParams(): CallbackParams {
-  const params: URLSearchParams = new URLSearchParams(window.location.search);
+function readCallbackParams(params: URLSearchParams): CallbackParams {
   return {
     connected: params.get("connected") === "1",
     slug: params.get("slug") ?? "",
@@ -67,22 +83,14 @@ function readCallbackParams(): CallbackParams {
   };
 }
 
-function clearCallbackParams(): void {
-  const url: URL = new URL(window.location.href);
-  for (const key of CALLBACK_KEYS) url.searchParams.delete(key);
-  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-}
-
-function errorText(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
 const FlagRow: React.FC<{ label: string; ok: boolean }> = ({ label, ok }) => (
   <div className="flex items-center justify-between text-xs">
-    <span className="text-gh-text-secondary">{label}</span>
-    <Badge variant="outline" style={tint(ok ? "#3fb950" : "#f85149")}>
-      {ok ? "已配置" : "未配置"}
-    </Badge>
+    <dt className="text-muted-foreground">{label}</dt>
+    <dd>
+      <Badge variant="outline" dot={ok ? "success" : "destructive"}>
+        {ok ? "已配置" : "未配置"}
+      </Badge>
+    </dd>
   </div>
 );
 
@@ -101,6 +109,7 @@ export function GithubAppConnect() {
   const [busy, setBusy] = useState<BusyKey>("");
   const [loading, setLoading] = useState<boolean>(true);
   const callbackHandledRef = useRef<boolean>(false);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const verify = useCallback(async (id: number, silent: boolean): Promise<void> => {
     setBusy("verify");
@@ -124,11 +133,23 @@ export function GithubAppConnect() {
   useEffect(() => {
     if (!callbackHandledRef.current) {
       callbackHandledRef.current = true;
-      const params: CallbackParams = readCallbackParams();
+      const params: CallbackParams = readCallbackParams(searchParams);
       if (params.connected) toast.success(`GitHub App ${params.slug} 已创建并保存`);
       else if (params.error) toast.error(describeGithubError(params.error));
-      if (params.connected || params.error) clearCallbackParams();
+      if (params.connected || params.error) {
+        setSearchParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            for (const key of CALLBACK_KEYS) next.delete(key);
+            return next;
+          },
+          { replace: true },
+        );
+      }
     }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
     const load = async (): Promise<void> => {
       try {
         const instances: MessagingInstance[] = await api.listInstances();
@@ -180,113 +201,116 @@ export function GithubAppConnect() {
   const installations: GithubInstallation[] = result?.installations ?? [];
 
   return (
-    <Card className="block py-0 mt-6 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-gh-text">
-          <IconGithub size={16} className="text-gh-accent" />
+    <Card className="gap-3 py-4">
+      <CardHeader className="px-4">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <IconGithub size={16} className="text-brand" />
           GitHub App 接入
-        </div>
+        </CardTitle>
         {config && (
-          <Badge variant="outline" style={tint(result?.verified ? "#3fb950" : "#d29922")}>
-            {result?.verified ? "已接入" : "待验证"}
-          </Badge>
+          <CardAction>
+            <Badge variant="outline" dot={result?.verified ? "success" : "warning"}>
+              {result?.verified ? "已接入" : "待验证"}
+            </Badge>
+          </CardAction>
         )}
-      </div>
-
-      {loading ? (
-        <p className="mt-2 text-xs text-gh-text-secondary">正在读取 GitHub 接入状态...</p>
-      ) : !config ? (
-        <div className="mt-2 space-y-3">
-          <p className="text-xs leading-relaxed text-gh-text-secondary">
-            点下面的按钮会跳到 GitHub, 确认后自动创建 App 并把私钥与 webhook secret
-            加密保存到本服务.
-          </p>
-          <Button
-            disabled={busy === "start"}
-            variant="default"
-            size="sm"
-            onClick={() => void handleStart()}
-          >
-            {busy === "start" ? <Spin size="sm" /> : <IconGithub size={14} />}用 GitHub 一键创建
-          </Button>
-        </div>
-      ) : (
-        <div className="mt-3 space-y-3">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-gh-text-secondary">App</span>
-              <span className="font-mono text-gh-text">{config.app_slug}</span>
-            </div>
-            <FlagRow label="私钥" ok={config.has_private_key} />
-            <FlagRow label="Webhook secret" ok={config.has_webhook_secret} />
-          </div>
-
-          <Button
-            variant="outline"
-            disabled={busy === "verify"}
-            size="sm"
-            onClick={() => instanceId !== null && void verify(instanceId, false)}
-          >
-            {busy === "verify" ? <Spin size="sm" /> : <IconRefresh size={14} />}
-            验证连接
-          </Button>
-
-          <div>
-            <div className="mb-1.5 text-xs font-medium text-gh-text-muted">安装列表</div>
-            {installations.length === 0 ? (
-              <p className="text-xs text-gh-text-secondary">
-                还没有安装.
-                <a
-                  href={`https://github.com/apps/${config.app_slug}/installations/new`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ml-1 text-gh-accent hover:underline"
-                >
-                  去 GitHub 安装这个 App
-                </a>
-                , 装好后点「验证连接」.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {installations.map((installation: GithubInstallation) => (
-                  <div
-                    key={installation.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-gh-border bg-gh-canvas-inset px-3 py-2"
-                  >
-                    <div className="min-w-0 text-xs">
-                      <div className="truncate font-medium text-gh-text">
-                        {installation.account || "未知账号"}
-                      </div>
-                      <div className="text-gh-text-muted">#{installation.id}</div>
-                    </div>
-                    {attachedId === installation.id ? (
-                      <Badge variant="outline" style={tint("#3fb950")}>
-                        <IconCheck size={12} /> 已绑定
-                      </Badge>
-                    ) : (
-                      <Button
-                        disabled={busy === `attach-${installation.id}`}
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => void handleAttach(installation)}
-                      >
-                        {busy === `attach-${installation.id}` ? (
-                          <Spin size="sm" />
-                        ) : (
-                          <IconLink size={14} />
-                        )}
-                        绑定到这个实例
-                      </Button>
-                    )}
-                  </div>
-                ))}
+      </CardHeader>
+      <CardContent className="space-y-3 px-4">
+        {loading ? (
+          <CardDescription className="text-xs">正在读取 GitHub 接入状态...</CardDescription>
+        ) : !config ? (
+          <>
+            <CardDescription className="text-xs leading-relaxed">
+              点下面的按钮会跳到 GitHub, 确认后自动创建 App 并把私钥与 webhook secret
+              加密保存到本服务.
+            </CardDescription>
+            <Button disabled={busy === "start"} size="sm" onClick={() => void handleStart()}>
+              {busy === "start" ? <Spin size="sm" /> : <IconGithub size={14} />}用 GitHub 一键创建
+            </Button>
+          </>
+        ) : (
+          <>
+            <dl className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <dt className="text-muted-foreground">App</dt>
+                <dd className="font-mono text-foreground">{config.app_slug}</dd>
               </div>
-            )}
-          </div>
+              <FlagRow label="私钥" ok={config.has_private_key} />
+              <FlagRow label="Webhook secret" ok={config.has_webhook_secret} />
+            </dl>
 
-          {githubInstance && <GithubOutboundSettings instance={githubInstance} />}
-        </div>
-      )}
+            <Button
+              variant="outline"
+              disabled={busy === "verify"}
+              size="sm"
+              onClick={() => instanceId !== null && void verify(instanceId, false)}
+            >
+              {busy === "verify" ? <Spin size="sm" /> : <IconRefresh size={14} />}
+              验证连接
+            </Button>
+
+            <section aria-labelledby="github-installations">
+              <h3
+                id="github-installations"
+                className="mb-1.5 text-xs font-medium text-muted-foreground"
+              >
+                安装列表
+              </h3>
+              {installations.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  还没有安装.
+                  <Button variant="link" size="sm" className="h-auto px-1 text-xs" asChild>
+                    <a
+                      href={`https://github.com/apps/${config.app_slug}/installations/new`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      去 GitHub 安装这个 App
+                    </a>
+                  </Button>
+                  , 装好后点「验证连接」.
+                </p>
+              ) : (
+                <ItemGroup className="gap-2">
+                  {installations.map((installation: GithubInstallation) => (
+                    <Item key={installation.id} variant="muted" size="sm">
+                      <ItemContent>
+                        <ItemTitle className="truncate">
+                          {installation.account || "未知账号"}
+                        </ItemTitle>
+                        <ItemDescription>#{installation.id}</ItemDescription>
+                      </ItemContent>
+                      <ItemActions reveal="always">
+                        {attachedId === installation.id ? (
+                          <Badge variant="outline" dot="success">
+                            <IconCheck size={12} /> 已绑定
+                          </Badge>
+                        ) : (
+                          <Button
+                            disabled={busy === `attach-${installation.id}`}
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void handleAttach(installation)}
+                          >
+                            {busy === `attach-${installation.id}` ? (
+                              <Spin size="sm" />
+                            ) : (
+                              <IconLink size={14} />
+                            )}
+                            绑定到这个实例
+                          </Button>
+                        )}
+                      </ItemActions>
+                    </Item>
+                  ))}
+                </ItemGroup>
+              )}
+            </section>
+
+            {githubInstance && <GithubOutboundSettings instance={githubInstance} />}
+          </>
+        )}
+      </CardContent>
     </Card>
   );
 }
