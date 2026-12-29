@@ -11,6 +11,11 @@ from fastapi import APIRouter, Header, HTTPException, Query
 
 from hx_email.api.dependencies import require_user
 from hx_email.api.schemas import BatchEmailRequest
+from hx_email.api.serializers import (
+    serialize_batch_email_page,
+    serialize_message_page,
+    serialize_message_times,
+)
 from hx_email.config import Settings
 from hx_email.server.mail.impl.email_service import (
     batch_fetch_emails,
@@ -47,7 +52,7 @@ def register_email_ops_routes(
         authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, object]:
         user = require_user(settings, authorization)
-        return batch_fetch_emails(
+        page: dict[str, object] = batch_fetch_emails(
             settings,
             mailbox_provider,
             payload.account_ids,
@@ -56,6 +61,7 @@ def register_email_ops_routes(
             skip=payload.skip,
             top=payload.top,
         )
+        return serialize_batch_email_page(page)
 
     # Must be registered before catch-all /emails/{email_addr}
     @router.get("/emails/{email_addr}/extract-verification")
@@ -96,7 +102,7 @@ def register_email_ops_routes(
         user = require_user(settings, authorization)
         with mail_server_errors():
             try:
-                return get_email_detail(
+                detail: dict[str, object] = get_email_detail(
                     settings,
                     mailbox_provider,
                     email_addr,
@@ -107,6 +113,7 @@ def register_email_ops_routes(
                 )
             except ValueError as exc:
                 raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return serialize_message_times(detail)
 
     # Catch-all list endpoint, registered last
     @router.get("/emails/{email_addr}")
@@ -120,7 +127,7 @@ def register_email_ops_routes(
     ) -> dict[str, object]:
         user = require_user(settings, authorization)
         with mail_server_errors():
-            return fetch_emails(
+            listing: dict[str, object] = fetch_emails(
                 settings,
                 mailbox_provider,
                 email_addr,
@@ -130,3 +137,4 @@ def register_email_ops_routes(
                 top=top,
                 method=method,
             )
+        return serialize_message_page(listing, "emails")

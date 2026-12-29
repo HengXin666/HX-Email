@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import email
 import logging
+from datetime import UTC
 from email.header import decode_header
 from email.utils import parsedate_to_datetime
 
@@ -60,13 +61,15 @@ def decode_mime_header(value: str) -> str:
     return "".join(parts)
 
 
+# 存 UTC, 与服务器时区无关; 无时区的 Date 头按 UTC 处理
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-30-message-times-utc-iso.md
 def parse_date(date_str: str | None) -> str:
     if not date_str:
         return ""
     try:
         dt = parsedate_to_datetime(str(date_str))
         if dt.tzinfo is not None:
-            dt = dt.astimezone()
+            dt = dt.astimezone(UTC)
         return dt.strftime("%Y-%m-%d %H:%M:%S")
     except (ValueError, TypeError):
         return str(date_str)[:19]
