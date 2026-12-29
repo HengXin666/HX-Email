@@ -1,7 +1,8 @@
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import { Field } from "@hx/ui/ui/field";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
-import { Checkbox } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
 import type { MessagingInstance, RouterActionSpec } from "../../types/messaging";
 
 const DISABLED_ACTIONS_KEY: string = "disabled_actions";
@@ -37,7 +38,6 @@ interface Props {
  * 决策记录: .agents/notes/implemented/feature/2026-11-09-github-outbound-actions.md
  */
 export function GithubOutboundSettings({ instance, platform = "github" }: Props) {
-  const { toast } = useToast();
   const [actions, setActions] = useState<RouterActionSpec[]>([]);
   const [disabled, setDisabled] = useState<Set<string>>(() =>
     parseDisabled(instance.config[DISABLED_ACTIONS_KEY]),
@@ -51,11 +51,11 @@ export function GithubOutboundSettings({ instance, platform = "github" }: Props)
       .then((found: RouterActionSpec[]) => {
         if (alive) setActions(found.filter((spec: RouterActionSpec) => !ALWAYS_ON.has(spec.name)));
       })
-      .catch((error: unknown) => toast(errorText(error, "读取 GitHub 动作列表失败"), "error"));
+      .catch((error: unknown) => toast.error(errorText(error, "读取 GitHub 动作列表失败")));
     return () => {
       alive = false;
     };
-  }, [platform, toast]);
+  }, [platform]);
 
   const toggle = useCallback(
     async (name: string, enabled: boolean): Promise<void> => {
@@ -68,14 +68,14 @@ export function GithubOutboundSettings({ instance, platform = "github" }: Props)
           [DISABLED_ACTIONS_KEY]: serializeDisabled(next),
         });
         setDisabled(parseDisabled(saved.config[DISABLED_ACTIONS_KEY]));
-        toast(`${name} 已${enabled ? "开启" : "关闭"}`, "success");
+        toast.success(`${name} 已${enabled ? "开启" : "关闭"}`);
       } catch (error: unknown) {
-        toast(errorText(error, "保存动作开关失败"), "error");
+        toast.error(errorText(error, "保存动作开关失败"));
       } finally {
         setSaving("");
       }
     },
-    [disabled, instance.id, toast],
+    [disabled, instance.id],
   );
 
   if (actions.length === 0) return null;
@@ -89,12 +89,16 @@ export function GithubOutboundSettings({ instance, platform = "github" }: Props)
       <div className="space-y-2">
         {actions.map((spec: RouterActionSpec) => (
           <div key={spec.name} className="flex items-start justify-between gap-2">
-            <Checkbox
+            <Field
+              orientation="horizontal"
               label={<span className="font-mono text-xs text-gh-text">{spec.name}</span>}
-              checked={!disabled.has(spec.name)}
-              disabled={saving !== ""}
-              onChange={(checked: boolean) => void toggle(spec.name, checked)}
-            />
+            >
+              <Checkbox
+                checked={!disabled.has(spec.name)}
+                disabled={saving !== ""}
+                onCheckedChange={(state) => void toggle(spec.name, state === true)}
+              />
+            </Field>
             <span className="text-right text-xs text-gh-text-muted">
               {spec.requires.join(", ")}
             </span>

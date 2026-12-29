@@ -1,8 +1,9 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
-import { ToastProvider } from "../../components/ui/Toast";
 import type { GithubVerifyResult, MessagingInstance } from "../../types/messaging";
 import { describeGithubError, GithubAppConnect } from "./GithubAppConnect";
 
@@ -31,9 +32,10 @@ const verifiedResult: GithubVerifyResult = {
 
 function renderCard(): void {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <GithubAppConnect />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 }
 

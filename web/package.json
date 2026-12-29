@@ -13,32 +13,29 @@
     "typecheck": "tsc -b --pretty false && tsc --noEmit -p tsconfig.e2e.json --pretty false"
   },
   "dependencies": {
-    "@radix-ui/react-select": "^2.3.3",
+    "@hx/ui": "https://github.com/HengXin666/HX-UI/releases/download/v2.27.0/hx-ui-2.27.0.tgz",
     "@vitejs/plugin-react": "^4.3.4",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
     "framer-motion": "^12.41.0",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.18.0",
-    "tailwind-merge": "^2.5.5"
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.1",
     "@playwright/test": "^1.61.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "autoprefixer": "^10.4.20",
     "jsdom": "^25.0.1",
     "knip": "^6.23.0",
     "lefthook": "^2.1.9",
-    "postcss": "^8.4.49",
     "prettier": "^3.9.4",
-    "tailwindcss": "^3.4.17",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.7.2",
     "vite": "^5.4.0",
     "vitest": "^2.1.8"

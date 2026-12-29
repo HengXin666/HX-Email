@@ -1,8 +1,10 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../../api/client";
 import { IconRefresh } from "../../../components/icons";
-import { Button, Card } from "../../../components/ui/Primitives";
 import { SectionHeader, SettingsTabFrame, SettingsToggle } from "../SettingsControls";
 import type { SettingsTabProps } from "../types";
 import { InstanceBackupCard } from "./InstanceBackupCard";
@@ -58,7 +60,7 @@ export const UserManagementSettingsTab: React.FC<SettingsTabProps> = ({ toast, u
 
   return (
     <SettingsTabFrame tabKey="users">
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>系统注册</SectionHeader>
         <div className="flex items-center justify-between gap-4 rounded-md border border-gh-border bg-gh-canvas-inset p-3">
           <div>
@@ -75,13 +77,14 @@ export const UserManagementSettingsTab: React.FC<SettingsTabProps> = ({ toast, u
 
       <InstanceBackupCard toast={toast} />
 
-      <Card className="overflow-hidden">
+      <Card className="block py-0 overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-gh-border px-5 py-4">
           <div>
             <SectionHeader>注册用户</SectionHeader>
             <div className="-mt-2 text-xs text-gh-text-secondary">账号和邮箱资源概览</div>
           </div>
-          <Button variant="secondary" size="sm" onClick={loadUsers} loading={isLoading}>
+          <Button disabled={isLoading} variant="outline" size="sm" onClick={loadUsers}>
+            {isLoading && <Spin size="sm" />}
             <IconRefresh size={13} /> 刷新
           </Button>
         </div>

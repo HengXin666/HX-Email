@@ -1,13 +1,20 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconGithub, IconRefresh } from "../../components/icons";
-import { Badge, Button, Card, Checkbox, Input } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
 import type {
   GithubUserCheckResult,
   GithubUserReport,
   MessagingInstance,
 } from "../../types/messaging";
+import { tint } from "../../utils/tint";
 import { GithubOutboundSettings } from "./GithubOutboundSettings";
 
 const USER_KIND: string = "github_user";
@@ -42,7 +49,9 @@ function ReportLine({ report }: { report: GithubUserReport }) {
     return (
       <div className="space-y-1 text-xs">
         <div className="flex items-center gap-2">
-          <Badge color="#3fb950">已连接</Badge>
+          <Badge variant="outline" style={tint("#3fb950")}>
+            已连接
+          </Badge>
           <span className="font-mono text-gh-text">{report.login}</span>
         </div>
         {report.missing_scopes.length > 0 && (
@@ -54,7 +63,9 @@ function ReportLine({ report }: { report: GithubUserReport }) {
   return (
     <div className="space-y-1 text-xs" role="alert">
       <div className="flex items-center gap-2">
-        <Badge color="#f85149">{report.code}</Badge>
+        <Badge variant="outline" style={tint("#f85149")}>
+          {report.code}
+        </Badge>
         <span className="text-gh-text">{report.message}</span>
       </div>
       {report.hint && <p className="text-gh-text-secondary">{report.hint}</p>}
@@ -68,7 +79,6 @@ function ReportLine({ report }: { report: GithubUserReport }) {
  * 决策记录: .agents/notes/implemented/feature/2026-11-09-github-cli-account.md
  */
 export function GithubUserConnect() {
-  const { toast } = useToast();
   const [instance, setInstance] = useState<MessagingInstance | null>(null);
   const [cli, setCli] = useState<string>("");
   const [repository, setRepository] = useState<string>("");
@@ -86,11 +96,11 @@ export function GithubUserConnect() {
         setCli(found.config.cli ?? "");
         setRepository(found.config.repository ?? "");
       })
-      .catch((error: unknown) => toast(errorText(error, "加载 GitHub 账号实例失败"), "error"));
+      .catch((error: unknown) => toast.error(errorText(error, "加载 GitHub 账号实例失败")));
     return () => {
       alive = false;
     };
-  }, [toast]);
+  }, []);
 
   const check = useCallback(async (): Promise<void> => {
     setBusy("check");
@@ -103,11 +113,11 @@ export function GithubUserConnect() {
       setInstance(result.instance);
       setReport(result.report);
     } catch (error: unknown) {
-      toast(errorText(error, "检查失败"), "error");
+      toast.error(errorText(error, "检查失败"));
     } finally {
       setBusy("");
     }
-  }, [cli, instance, repository, toast]);
+  }, [cli, instance, repository]);
 
   const toggleObserve = useCallback(
     async (key: string, enabled: boolean): Promise<void> => {
@@ -116,16 +126,16 @@ export function GithubUserConnect() {
       try {
         setInstance(await api.updateConfig(instance.id, { [key]: enabled ? "1" : "0" }));
       } catch (error: unknown) {
-        toast(errorText(error, "保存开关失败"), "error");
+        toast.error(errorText(error, "保存开关失败"));
       } finally {
         setBusy("");
       }
     },
-    [instance, toast],
+    [instance],
   );
 
   return (
-    <Card className="mt-6 p-4">
+    <Card className="block py-0 mt-6 p-4">
       <div className="flex items-center gap-2 text-sm font-semibold text-gh-text">
         <IconGithub size={16} className="text-gh-accent" />
         GitHub 账号 (gh CLI)
@@ -138,29 +148,31 @@ export function GithubUserConnect() {
         {WRAPPER_EXAMPLE}
       </pre>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Input
-          id="gh-user-cli"
-          label="CLI 路径"
-          placeholder={PLACEHOLDER_CLI}
-          value={cli}
-          onChange={(event) => setCli(event.target.value)}
-        />
-        <Input
-          id="gh-user-repo"
-          label="仓库 (owner/name)"
-          placeholder="owner/name"
-          value={repository}
-          onChange={(event) => setRepository(event.target.value)}
-        />
+        <Field label="CLI 路径" htmlFor="gh-user-cli">
+          <Input
+            id="gh-user-cli"
+            placeholder={PLACEHOLDER_CLI}
+            value={cli}
+            onChange={(event) => setCli(event.target.value)}
+          />
+        </Field>
+        <Field label="仓库 (owner/name)" htmlFor="gh-user-repo">
+          <Input
+            id="gh-user-repo"
+            placeholder="owner/name"
+            value={repository}
+            onChange={(event) => setRepository(event.target.value)}
+          />
+        </Field>
       </div>
       <div className="mt-3">
         <Button
+          variant="outline"
           size="sm"
-          loading={busy === "check"}
-          disabled={!cli.trim() || !repository.trim()}
-          icon={<IconRefresh size={14} />}
+          disabled={!cli.trim() || !repository.trim() || busy === "check"}
           onClick={() => void check()}
         >
+          {busy === "check" ? <Spin size="sm" /> : <IconRefresh size={14} />}
           检查
         </Button>
       </div>
@@ -178,13 +190,17 @@ export function GithubUserConnect() {
             </p>
             <div className="space-y-2">
               {OBSERVE_SWITCHES.map((item) => (
-                <Checkbox
-                  key={item.key}
+                <Field
+                  orientation="horizontal"
                   label={<span className="text-xs text-gh-text">{item.label}</span>}
-                  checked={isOn(instance.config, item.key)}
-                  disabled={busy !== ""}
-                  onChange={(checked: boolean) => void toggleObserve(item.key, checked)}
-                />
+                >
+                  <Checkbox
+                    key={item.key}
+                    checked={isOn(instance.config, item.key)}
+                    disabled={busy !== ""}
+                    onCheckedChange={(state) => void toggleObserve(item.key, state === true)}
+                  />
+                </Field>
               ))}
             </div>
           </div>

@@ -1,4 +1,6 @@
+import { Card } from "@hx/ui/ui/card";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
 import {
   IconAlertTriangle,
@@ -13,8 +15,6 @@ import {
   IconShield,
   IconX,
 } from "../../components/icons";
-import { Card } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
 import type { AccountStats, EmailAccount } from "../../types";
 import { copyToClipboard } from "../../utils/clipboard";
 import { accountCredentialState } from "../../utils/credential";
@@ -45,7 +45,7 @@ const StatCard: React.FC<{
           ? "text-gh-text-muted"
           : "text-gh-text";
   return (
-    <Card className="p-3">
+    <Card className="block py-0 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] text-gh-text-secondary">{label}</span>
         {icon}
@@ -62,7 +62,6 @@ const PROVIDER_DISPLAY: Record<string, string> = {
 
 /** Token 工具页「账号统计」Tab: 跟随顶部服务商下拉筛选, 仅统计该服务商的授权 Token 账号。 */
 export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = ({ provider }) => {
-  const { toast } = useToast();
   const [stats, setStats] = useState<AccountStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [minDays, setMinDays] = useState("");
@@ -76,11 +75,11 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
     try {
       setStats(await api.getAccountStats(provider));
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
-  }, [provider, toast]);
+  }, [provider]);
 
   useEffect(() => {
     void loadStats();
@@ -162,15 +161,15 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
     const min = minDays.trim() ? Number(minDays.trim()) : undefined;
     const max = maxDays.trim() ? Number(maxDays.trim()) : undefined;
     if (min !== undefined && (Number.isNaN(min) || min < 0)) {
-      toast("最小天数必须是 ≥0 的整数", "error");
+      toast.error("最小天数必须是 ≥0 的整数");
       return;
     }
     if (max !== undefined && (Number.isNaN(max) || max < 0)) {
-      toast("最大天数必须是 ≥0 的整数", "error");
+      toast.error("最大天数必须是 ≥0 的整数");
       return;
     }
     if (min !== undefined && max !== undefined && min > max) {
-      toast("最小天数不能大于最大天数", "error");
+      toast.error("最小天数不能大于最大天数");
       return;
     }
     setPicking(true);
@@ -178,19 +177,18 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
       const accounts = await api.listEmailAccounts({ min_age_days: min, max_age_days: max });
       setPicked(accounts.filter((a) => (a.provider || "").toLowerCase() === providerName));
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
       setPicked(null);
     } finally {
       setPicking(false);
     }
-  }, [minDays, maxDays, toast]);
+  }, [minDays, maxDays]);
 
   const copyPicked = async (): Promise<void> => {
     if (!picked || picked.length === 0) return;
     const copied = await copyToClipboard(picked.map((a) => a.primary_address).join("\n"));
-    toast(
+    toast[copied ? "success" : "error"](
       copied ? `已复制 ${picked.length} 个邮箱地址` : "复制失败，请手动复制",
-      copied ? "success" : "error",
     );
   };
 
@@ -257,11 +255,11 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
 
           {/* 折线图 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <Card className="p-4">
+            <Card className="block py-0 p-4">
               <h3 className="text-sm font-semibold text-gh-text mb-3">每日新增账号（近 30 天）</h3>
               <StatChart series={dailyNewSeries} />
             </Card>
-            <Card className="p-4">
+            <Card className="block py-0 p-4">
               <h3 className="text-sm font-semibold text-gh-text mb-1">
                 每次巡航成功率（近 30 次巡航）
               </h3>
@@ -309,21 +307,21 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
 
           {/* 存活分布 + 分组/服务商/错误码 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <Card className="p-4">
+            <Card className="block py-0 p-4">
               <h3 className="text-sm font-semibold text-gh-text mb-1">
                 存活时间分布（按凭证状态分段）
               </h3>
               <div className="text-[11px] text-gh-text-muted mb-3">
                 <span className="inline-flex items-center gap-1 mr-3">
-                  <span className="w-2 h-2 rounded-sm bg-gh-success" />
+                  <span className="w-2 h-2 rounded-xs bg-gh-success" />
                   有效
                 </span>
                 <span className="inline-flex items-center gap-1 mr-3">
-                  <span className="w-2 h-2 rounded-sm bg-gh-danger" />
+                  <span className="w-2 h-2 rounded-xs bg-gh-danger" />
                   失效
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-sm bg-gh-text-muted/40" />
+                  <span className="w-2 h-2 rounded-xs bg-gh-text-muted/40" />
                   未验证
                 </span>
               </div>
@@ -371,13 +369,13 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
             </Card>
 
             <div className="space-y-5">
-              <Card className="p-4">
+              <Card className="block py-0 p-4">
                 <h3 className="text-sm font-semibold text-gh-text mb-3">分组分布</h3>
                 <div className="space-y-2">
                   {stats.by_group.map((entry) => (
                     <div key={entry.group_id} className="flex items-center gap-2">
                       <span
-                        className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
+                        className="inline-block w-2.5 h-2.5 rounded-xs shrink-0"
                         style={{ background: entry.color }}
                       />
                       <span className="w-24 shrink-0 truncate text-[11px] text-gh-text-secondary">
@@ -398,7 +396,7 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
                   ))}
                   {stats.ungrouped.total > 0 && (
                     <div className="flex items-center gap-2">
-                      <span className="inline-block w-2.5 h-2.5 rounded-sm shrink-0 bg-gh-text-muted/40" />
+                      <span className="inline-block w-2.5 h-2.5 rounded-xs shrink-0 bg-gh-text-muted/40" />
                       <span className="w-24 shrink-0 truncate text-[11px] text-gh-text-secondary">
                         未分组
                       </span>
@@ -424,7 +422,7 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
           </div>
 
           {/* 刷新失败原因分布 (错误码分类) */}
-          <Card className="p-4">
+          <Card className="block py-0 p-4">
             <h3 className="text-sm font-semibold text-gh-text mb-1">
               刷新失败原因分布（近 30 天，按错误码分类）
             </h3>
@@ -467,7 +465,7 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
 
           {/* 取号 + 巡检 */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <Card className="p-4">
+            <Card className="block py-0 p-4">
               <h3 className="text-sm font-semibold text-gh-text flex items-center gap-2 mb-3">
                 <IconSearch size={14} /> 按存活天数取号
               </h3>
@@ -477,7 +475,7 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
                   onChange={(e) => setMinDays(e.target.value.replace(/[^\d]/g, ""))}
                   placeholder="最小天数"
                   inputMode="numeric"
-                  className="w-full min-w-0 bg-gh-canvas-inset border border-gh-border rounded-md px-2.5 py-1.5 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent"
+                  className="w-full min-w-0 bg-gh-canvas-inset border border-gh-border rounded-md px-2.5 py-1.5 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
                 />
                 <span className="text-gh-text-muted text-sm">~</span>
                 <input
@@ -485,7 +483,7 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
                   onChange={(e) => setMaxDays(e.target.value.replace(/[^\d]/g, ""))}
                   placeholder="最大天数"
                   inputMode="numeric"
-                  className="w-full min-w-0 bg-gh-canvas-inset border border-gh-border rounded-md px-2.5 py-1.5 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent"
+                  className="w-full min-w-0 bg-gh-canvas-inset border border-gh-border rounded-md px-2.5 py-1.5 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
                 />
                 <button
                   onClick={() => void handlePick()}
@@ -523,7 +521,7 @@ export const AccountStatsTab: React.FC<{ provider: "microsoft" | "google" }> = (
                 </div>
               )}
             </Card>
-            <Card className="p-4">
+            <Card className="block py-0 p-4">
               <h3 className="text-sm font-semibold text-gh-text flex items-center gap-2 mb-3">
                 <IconDatabase size={14} /> 凭证刷新与巡检
               </h3>

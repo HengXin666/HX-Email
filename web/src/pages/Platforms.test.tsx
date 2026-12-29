@@ -1,8 +1,8 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-
-import { ToastProvider } from "../components/ui/Toast";
 import type { Platform, PlatformBinding, UsableEmail } from "../types";
 import { getPlatformBrand } from "./impl/platform_catalog";
 import { Platforms } from "./Platforms";
@@ -93,9 +93,10 @@ vi.mock("../store/AppContext", () => ({
 
 function renderPlatforms(): void {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <Platforms />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 }
 

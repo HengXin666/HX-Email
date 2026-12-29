@@ -1,10 +1,12 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
+import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import type { ChangeEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { IconGlobe, IconTrash, IconUpload } from "../../../components/icons";
-import { ConfirmModal } from "../../../components/ui/ConfirmModal";
-import { Button, Card } from "../../../components/ui/Primitives";
 import { SectionHeader } from "../SettingsControls";
 import type { Toast } from "../types";
 
@@ -82,7 +84,7 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
 
   return (
     <>
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gh-accent/10 text-gh-accent">
             <IconGlobe size={16} />
@@ -135,7 +137,7 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
 
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gh-border pt-4">
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
@@ -143,12 +145,12 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
             <IconUpload size={13} /> 选择验证文件
           </Button>
           <Button
-            variant="primary"
+            variant="default"
             size="sm"
             onClick={() => void handleUpload()}
-            loading={isUploading}
-            disabled={!selectedFile}
+            disabled={!selectedFile || isUploading}
           >
+            {isUploading && <Spin size="sm" />}
             上传
           </Button>
           <input
@@ -174,14 +176,15 @@ export const GoogleVerificationCard: React.FC<GoogleVerificationCardProps> = ({ 
         </div>
       </Card>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={pendingDelete !== null}
         title="删除验证文件"
-        message={`确定删除 ${pendingDelete?.filename ?? ""}？删除后 Google 将无法再通过该文件验证站点所有权。`}
+        description={`确定删除 ${pendingDelete?.filename ?? ""}？删除后 Google 将无法再通过该文件验证站点所有权。`}
         confirmLabel="确认删除"
-        loading={isDeleting}
-        onConfirm={() => void handleDelete()}
-        onCancel={() => setPendingDelete(null)}
+        onConfirm={handleDelete}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
       />
     </>
   );

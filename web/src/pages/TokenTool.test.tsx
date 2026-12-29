@@ -1,7 +1,8 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import React from "react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { ToastProvider } from "../components/ui/Toast";
 import { TokenTool } from "./TokenTool";
 
 const getGoogleOAuthConfig = vi.fn();
@@ -136,9 +137,10 @@ beforeEach(() => {
 
 test("token tool restores Google provider and shows the aligned guide", async () => {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <TokenTool />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 
   expect(await screen.findByText("Google 一键授权流程")).toBeInTheDocument();
@@ -156,9 +158,10 @@ test("creating a Gmail account authorizes without typing an email and refreshes 
   listTokenToolAccounts.mockResolvedValue([]);
 
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <TokenTool />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 
   const generateButton = await screen.findByRole("button", { name: "生成授权链接" });
@@ -187,9 +190,10 @@ test("account-stats tab follows the selected provider from the dropdown", async 
   window.localStorage.setItem("hx_token_tool_provider", "microsoft");
   window.localStorage.setItem("hx_token_tool_active_tab", "guide");
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <TokenTool />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 
   fireEvent.click(screen.getByText("账号统计"));
@@ -240,9 +244,10 @@ test("round-rate chart only plots patrol rounds and labels hover by cruise time"
   window.localStorage.setItem("hx_token_tool_active_tab", "guide");
 
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <TokenTool />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 
   fireEvent.click(screen.getByText("账号统计"));

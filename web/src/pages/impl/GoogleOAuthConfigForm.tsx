@@ -1,8 +1,11 @@
+import { Button } from "@hx/ui/ui/button";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconCheck, IconSettings } from "../../components/icons";
-import { Button, Input } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
 import type { GoogleOAuthConfig } from "../../types";
 import { GoogleOAuthGuide } from "./GoogleOAuthGuide";
 
@@ -18,7 +21,6 @@ interface GoogleOAuthConfigFormProps {
  * is generated against it.
  */
 export function GoogleOAuthConfigForm({ onConfigReady }: GoogleOAuthConfigFormProps) {
-  const { toast } = useToast();
   const [config, setConfig] = useState<GoogleOAuthConfig>({
     client_id: "",
     redirect_uri: defaultRedirectUri(),
@@ -45,7 +47,7 @@ export function GoogleOAuthConfigForm({ onConfigReady }: GoogleOAuthConfigFormPr
       })
       .catch((error: unknown) => {
         if (!isCancelled)
-          toast(error instanceof Error ? error.message : "加载 OAuth 配置失败", "error");
+          toast.error(error instanceof Error ? error.message : "加载 OAuth 配置失败");
       })
       .finally(() => {
         if (!isCancelled) setIsLoading(false);
@@ -53,7 +55,7 @@ export function GoogleOAuthConfigForm({ onConfigReady }: GoogleOAuthConfigFormPr
     return () => {
       isCancelled = true;
     };
-  }, [toast]);
+  }, []);
 
   const notifyReady = (ready: boolean): void => {
     setHasSavedConfig(ready);
@@ -71,9 +73,9 @@ export function GoogleOAuthConfigForm({ onConfigReady }: GoogleOAuthConfigFormPr
       setConfig(saved);
       setClientSecret("");
       notifyReady(Boolean(saved.client_id && saved.redirect_uri));
-      toast("Google OAuth 配置已保存", "success");
+      toast.success("Google OAuth 配置已保存");
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "保存 OAuth 配置失败", "error");
+      toast.error(error instanceof Error ? error.message : "保存 OAuth 配置失败");
     } finally {
       setAction(null);
     }
@@ -84,33 +86,38 @@ export function GoogleOAuthConfigForm({ onConfigReady }: GoogleOAuthConfigFormPr
   return (
     <div className="space-y-2">
       <GoogleOAuthGuide redirectUri={config.redirect_uri} hasSavedConfig={hasSavedConfig} />
-      <Input
-        label="Google OAuth Client ID"
-        value={config.client_id}
-        onChange={(event) => {
-          notifyReady(false);
-          setConfig((current) => ({ ...current, client_id: event.target.value }));
-        }}
-        placeholder="xxxxxxxx.apps.googleusercontent.com"
-      />
-      <Input
+      <Field label="Google OAuth Client ID">
+        <Input
+          value={config.client_id}
+          onChange={(event) => {
+            notifyReady(false);
+            setConfig((current) => ({ ...current, client_id: event.target.value }));
+          }}
+          placeholder="xxxxxxxx.apps.googleusercontent.com"
+        />
+      </Field>
+      <Field
         label={config.has_client_secret ? "Client Secret（已保存，留空保持不变）" : "Client Secret"}
-        type="password"
-        value={clientSecret}
-        onChange={(event) => {
-          notifyReady(false);
-          setClientSecret(event.target.value);
-        }}
-        placeholder={config.has_client_secret ? "已安全保存" : "Google OAuth Client Secret"}
-      />
-      <Input
-        label="授权回调地址"
-        value={config.redirect_uri}
-        onChange={(event) => {
-          notifyReady(false);
-          setConfig((current) => ({ ...current, redirect_uri: event.target.value }));
-        }}
-      />
+      >
+        <Input
+          type="password"
+          value={clientSecret}
+          onChange={(event) => {
+            notifyReady(false);
+            setClientSecret(event.target.value);
+          }}
+          placeholder={config.has_client_secret ? "已安全保存" : "Google OAuth Client Secret"}
+        />
+      </Field>
+      <Field label="授权回调地址">
+        <Input
+          value={config.redirect_uri}
+          onChange={(event) => {
+            notifyReady(false);
+            setConfig((current) => ({ ...current, redirect_uri: event.target.value }));
+          }}
+        />
+      </Field>
       <div className="flex items-center justify-between gap-2 pt-1">
         <span className="inline-flex items-center gap-1 text-[11px] text-gh-text-secondary">
           {hasSavedConfig ? (
@@ -120,7 +127,8 @@ export function GoogleOAuthConfigForm({ onConfigReady }: GoogleOAuthConfigFormPr
           )}
           {hasSavedConfig ? "OAuth 客户端已配置" : "请先保存 OAuth 客户端配置"}
         </span>
-        <Button variant="ghost" size="sm" onClick={handleSave} loading={action === "save"}>
+        <Button disabled={action === "save"} variant="ghost" size="sm" onClick={handleSave}>
+          {action === "save" && <Spin size="sm" />}
           保存配置
         </Button>
       </div>

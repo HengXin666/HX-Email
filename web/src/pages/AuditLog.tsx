@@ -1,16 +1,19 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Empty, EmptyDescription, EmptyMedia } from "@hx/ui/ui/empty";
+import { PaginationBar } from "@hx/ui/ui/pagination";
+import { Spin } from "@hx/ui/ui/spin";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
-import { IconClock, IconRefresh, IconServer } from "../components/icons";
+import { IconClock, IconFilter, IconRefresh, IconServer } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { FilterSelect } from "../components/ui/FilterSelect";
-import { Pagination } from "../components/ui/Pagination";
-import { Badge, Button } from "../components/ui/Primitives";
-import { EmptyState, LoadingState } from "../components/ui/StateDisplay";
-import { useToast } from "../components/ui/Toast";
+import { OptionSelect } from "../components/OptionSelect";
 import { usePagination } from "../hooks/usePagination";
 import type { AuditLogEntry } from "../types";
 import { formatDateTimeFull } from "../utils/time";
+import { tint } from "../utils/tint";
 
 const PAGE_SIZE = 50;
 
@@ -57,7 +60,6 @@ const RESOURCE_TYPE_OPTIONS = [
 ];
 
 export const AuditLog: React.FC = () => {
-  const { toast } = useToast();
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [actionFilter, setActionFilter] = useState("");
@@ -81,11 +83,11 @@ export const AuditLog: React.FC = () => {
       setLogs(res.logs);
       setTotal(res.total);
     } catch (err: unknown) {
-      toast((err as { message?: string }).message || "加载失败", "error");
+      toast.error((err as { message?: string }).message || "加载失败");
     } finally {
       setLoading(false);
     }
-  }, [pagination.offset, actionFilter, resourceType, toast]);
+  }, [pagination.offset, actionFilter, resourceType]);
 
   useEffect(() => {
     loadLogs();
@@ -97,7 +99,8 @@ export const AuditLog: React.FC = () => {
         title="审计日志"
         subtitle="系统操作审计记录"
         actions={
-          <Button variant="secondary" onClick={loadLogs} loading={loading}>
+          <Button disabled={loading} variant="outline" onClick={loadLogs}>
+            {loading && <Spin size="sm" />}
             <IconRefresh size={14} /> 刷新
           </Button>
         }
@@ -111,24 +114,23 @@ export const AuditLog: React.FC = () => {
         >
           {/* Filter Bar */}
           <div className="flex items-center gap-3">
-            <FilterSelect
+            <OptionSelect
               value={actionFilter}
               onChange={(v) => {
                 setActionFilter(v);
                 pagination.reset();
               }}
-              options={ACTION_OPTIONS}
-              placeholder="全部操作"
+              options={[{ value: "", label: "全部操作" }, ...ACTION_OPTIONS]}
+              icon={<IconFilter size={14} className="text-gh-text-muted" />}
             />
-            <FilterSelect
+            <OptionSelect
               value={resourceType}
               onChange={(v) => {
                 setResourceType(v);
                 pagination.reset();
               }}
-              options={RESOURCE_TYPE_OPTIONS}
-              placeholder="全部资源类型"
-              icon={IconServer}
+              options={[{ value: "", label: "全部资源类型" }, ...RESOURCE_TYPE_OPTIONS]}
+              icon={<IconServer size={14} className="text-gh-text-muted" />}
             />
           </div>
 
@@ -148,9 +150,16 @@ export const AuditLog: React.FC = () => {
             <div className="divide-y divide-gh-border/50">
               <AnimatePresence mode="wait">
                 {loading ? (
-                  <LoadingState />
+                  <Empty size="compact" aria-busy="true">
+                    <EmptyMedia>
+                      <Spin size="md" />
+                    </EmptyMedia>
+                    <EmptyDescription>加载中...</EmptyDescription>
+                  </Empty>
                 ) : logs.length === 0 ? (
-                  <EmptyState message="暂无审计记录" />
+                  <Empty size="compact">
+                    <EmptyDescription>暂无审计记录</EmptyDescription>
+                  </Empty>
                 ) : (
                   logs.map((log, i) => {
                     const actionColor = ACTION_COLORS[log.action] || "#6e7681";
@@ -181,7 +190,9 @@ export const AuditLog: React.FC = () => {
                             </span>
                           </div>
                           <div className="w-24 shrink-0 flex justify-center">
-                            <Badge color={actionColor}>{log.action}</Badge>
+                            <Badge variant="outline" style={tint(actionColor)}>
+                              {log.action}
+                            </Badge>
                           </div>
                           <div className="w-24 shrink-0 text-center hidden md:block">
                             <span className="text-xs text-gh-text-secondary">
@@ -280,14 +291,14 @@ export const AuditLog: React.FC = () => {
             </div>
           </div>
 
-          <Pagination
-            currentPage={pagination.page}
-            totalPages={pagination.totalPages}
-            hasPrev={pagination.hasPrev}
-            hasNext={pagination.hasNext}
-            onPrev={pagination.goPrev}
-            onNext={pagination.goNext}
-          />
+          {pagination.totalPages > 1 && (
+            <PaginationBar
+              page={pagination.page}
+              total={pagination.totalPages}
+              pageSize={1}
+              onPageChange={pagination.goTo}
+            />
+          )}
         </motion.div>
       </div>
     </div>

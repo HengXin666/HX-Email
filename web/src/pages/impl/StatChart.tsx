@@ -200,7 +200,7 @@ export const StatChart: React.FC<StatChartProps> = ({
                 return (
                   <div key={s.key} className="mt-0.5 flex items-center gap-1.5">
                     <span
-                      className="inline-block h-2 w-2 rounded-sm"
+                      className="inline-block h-2 w-2 rounded-xs"
                       style={{ background: s.color }}
                     />
                     <span className="text-gh-text-secondary">{s.label}</span>

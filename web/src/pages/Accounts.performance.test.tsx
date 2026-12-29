@@ -1,8 +1,8 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-
-import { ToastProvider } from "../components/ui/Toast";
 import type { EmailAccount, SSERefreshEvent, UsableEmail } from "../types";
 import { Accounts } from "./Accounts";
 
@@ -131,9 +131,10 @@ vi.mock("../store/AppContext", () => ({
 
 function renderAccounts(): void {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <Accounts />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 }
 

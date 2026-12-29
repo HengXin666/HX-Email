@@ -8,6 +8,8 @@ var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
     return to.concat(ar || Array.prototype.slice.call(from));
 };
 var _a;
+import { themeScript } from "@hx/ui/hooks/theme-script";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
 var apiTarget = (_a = process.env.HX_EMAIL_API_TARGET) !== null && _a !== void 0 ? _a : "http://127.0.0.1:8000";
@@ -18,7 +20,17 @@ var apiProxy = {
     "/google": apiTarget,
 };
 export default defineConfig({
-    plugins: [react()],
+    plugins: [
+        react(),
+        tailwindcss(),
+        // 首屏前定亮暗, 防闪烁
+        {
+            name: "hx-theme-script",
+            transformIndexHtml: function () { return [
+                { tag: "script", children: themeScript, injectTo: "head-prepend" },
+            ]; },
+        },
+    ],
     server: {
         proxy: apiProxy,
     },

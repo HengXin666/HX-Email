@@ -1,5 +1,8 @@
+import { Button } from "@hx/ui/ui/button";
+import { Spin } from "@hx/ui/ui/spin";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
 import {
   IconCheck,
@@ -12,16 +15,13 @@ import {
   IconZap,
 } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { Button } from "../components/ui/Primitives";
-import { useToast } from "../components/ui/Toast";
 import { AutomationSettingsTab } from "../features/settings/automation/AutomationSettingsTab";
 import { ApiSecuritySettingsTab } from "../features/settings/tabs/ApiSecuritySettingsTab";
 import { BasicSettingsTab } from "../features/settings/tabs/BasicSettingsTab";
 import { SyncSettingsTab } from "../features/settings/tabs/SyncSettingsTab";
 import { TempMailSettingsTab } from "../features/settings/tabs/TempMailSettingsTab";
 import { UserManagementSettingsTab } from "../features/settings/tabs/UserManagementSettingsTab";
-
-import type { SettingsTabProps } from "../features/settings/types";
+import type { SettingsTabProps, Toast } from "../features/settings/types";
 import { useApp } from "../store/AppContext";
 
 type SettingsTab = "basic" | "tempmail" | "apisecurity" | "automation" | "sync" | "users";
@@ -36,7 +36,7 @@ const ADMIN_TABS = [
 
 export const Settings: React.FC = () => {
   const { user, accounts } = useApp();
-  const { toast } = useToast();
+
   const [activeTab, setActiveTab] = useState<SettingsTab>("basic");
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(Boolean(user?.is_admin));
@@ -51,10 +51,10 @@ export const Settings: React.FC = () => {
       .getSettings()
       .then(setSettings)
       .catch((error: unknown) =>
-        toast(error instanceof Error ? error.message : "设置加载失败", "error"),
+        toast.error(error instanceof Error ? error.message : "设置加载失败"),
       )
       .finally(() => setIsLoading(false));
-  }, [toast, user?.is_admin]);
+  }, [user?.is_admin]);
 
   const setSetting = useCallback((key: string, value: string): void => {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -65,9 +65,9 @@ export const Settings: React.FC = () => {
     try {
       const savedSettings = await api.updateSettings(settings);
       setSettings(savedSettings);
-      toast("设置已保存", "success");
+      toast.success("设置已保存");
     } catch (error: unknown) {
-      toast(error instanceof Error ? error.message : "设置保存失败", "error");
+      toast.error(error instanceof Error ? error.message : "设置保存失败");
     } finally {
       setIsSaving(false);
     }
@@ -77,7 +77,8 @@ export const Settings: React.FC = () => {
     { key: "basic", label: "基础", icon: IconSettings },
     ...(user?.is_admin ? ADMIN_TABS : []),
   ] as const;
-  const tabProps: SettingsTabProps = { settings, setSetting, toast, user, accounts };
+  const notify: Toast = (message, type = "info") => toast[type](message);
+  const tabProps: SettingsTabProps = { settings, setSetting, toast: notify, user, accounts };
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -86,7 +87,8 @@ export const Settings: React.FC = () => {
         subtitle="配置邮箱服务、通知与自动化"
         actions={
           user?.is_admin ? (
-            <Button variant="primary" onClick={handleSave} loading={isSaving} disabled={isLoading}>
+            <Button variant="default" onClick={handleSave} disabled={isLoading || isSaving}>
+              {isSaving && <Spin size="sm" />}
               <IconCheck size={14} /> 保存设置
             </Button>
           ) : undefined

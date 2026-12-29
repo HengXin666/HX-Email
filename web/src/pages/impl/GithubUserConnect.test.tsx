@@ -1,7 +1,8 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
-import { ToastProvider } from "../../components/ui/Toast";
 import type {
   GithubUserCheckResult,
   MessagingInstance,
@@ -44,9 +45,10 @@ function result(ok: boolean, extra: Partial<GithubUserCheckResult["report"]> = {
 
 function renderCard(): void {
   render(
-    <ToastProvider>
+    <ThemeProvider>
       <GithubUserConnect />
-    </ToastProvider>,
+      <Toaster />
+    </ThemeProvider>,
   );
 }
 

@@ -1,17 +1,20 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
+import { Empty, EmptyDescription, EmptyMedia } from "@hx/ui/ui/empty";
+import { PaginationBar } from "@hx/ui/ui/pagination";
+import { Spin } from "@hx/ui/ui/spin";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "../api/client";
-import { IconMail, IconRefresh, IconSearch } from "../components/icons";
+import { IconFilter, IconMail, IconRefresh, IconSearch } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { ConfirmModal } from "../components/ui/ConfirmModal";
-import { FilterSelect } from "../components/ui/FilterSelect";
-import { Pagination } from "../components/ui/Pagination";
-import { Badge, Button } from "../components/ui/Primitives";
-import { EmptyState, LoadingState } from "../components/ui/StateDisplay";
-import { useToast } from "../components/ui/Toast";
+import { OptionSelect } from "../components/OptionSelect";
 import { usePagination } from "../hooks/usePagination";
 import type { Pagination as PaginationType, PoolAdminAccount } from "../types";
 import { formatDateTime } from "../utils/time";
+import { tint } from "../utils/tint";
 
 const POOL_STATUS_COLORS: Record<string, string> = {
   available: "#3fb950",
@@ -98,7 +101,6 @@ function getActionLabel(account: PoolAdminAccount, action: string): string {
 }
 
 export const PoolAdmin: React.FC = () => {
-  const { toast } = useToast();
   const [accounts, setAccounts] = useState<PoolAdminAccount[]>([]);
   const [paginationData, setPaginationData] = useState<PaginationType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -133,11 +135,11 @@ export const PoolAdmin: React.FC = () => {
       setAccounts(res.accounts);
       setPaginationData(res.pagination);
     } catch (err: unknown) {
-      toast((err as { message?: string }).message || "加载失败", "error");
+      toast.error((err as { message?: string }).message || "加载失败");
     } finally {
       setLoading(false);
     }
-  }, [pagination.page, poolStatus, provider, groupId, search, toast]);
+  }, [pagination.page, poolStatus, provider, groupId, search]);
 
   useEffect(() => {
     loadAccounts();
@@ -151,17 +153,17 @@ export const PoolAdmin: React.FC = () => {
   const handleAction = async (account: PoolAdminAccount, action: string): Promise<void> => {
     const targetId = getActionTargetId(account, action);
     if (targetId === null) {
-      toast("该邮箱没有对应的号池条目，不能执行此操作", "error");
+      toast.error("该邮箱没有对应的号池条目，不能执行此操作");
       return;
     }
 
     setActionLoading(account.id);
     try {
       const res = await api.executePoolAction(targetId, action);
-      toast(res.message || `${getActionLabel(account, action)} 成功`, "success");
+      toast.success(res.message || `${getActionLabel(account, action)} 成功`);
       await loadAccounts();
     } catch (err: unknown) {
-      toast((err as { message?: string }).message || "操作失败", "error");
+      toast.error((err as { message?: string }).message || "操作失败");
     } finally {
       setActionLoading(null);
       setConfirmAction(null);
@@ -174,7 +176,8 @@ export const PoolAdmin: React.FC = () => {
         title="邮箱池"
         subtitle="管理邮箱池中的可用邮箱状态"
         actions={
-          <Button variant="secondary" onClick={loadAccounts} loading={loading}>
+          <Button disabled={loading} variant="outline" onClick={loadAccounts}>
+            {loading && <Spin size="sm" />}
             <IconRefresh size={14} /> 刷新
           </Button>
         }
@@ -188,24 +191,24 @@ export const PoolAdmin: React.FC = () => {
         >
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center gap-3">
-            <FilterSelect
+            <OptionSelect
               value={poolStatus}
               onChange={(v) => {
                 setPoolStatus(v);
                 pagination.reset();
               }}
-              options={POOL_STATUS_OPTIONS}
-              placeholder="全部状态"
+              options={[{ value: "", label: "全部状态" }, ...POOL_STATUS_OPTIONS]}
+              icon={<IconFilter size={14} className="text-gh-text-muted" />}
             />
 
-            <FilterSelect
+            <OptionSelect
               value={provider}
               onChange={(v) => {
                 setProvider(v);
                 pagination.reset();
               }}
-              options={PROVIDER_OPTIONS}
-              placeholder="全部服务商"
+              options={[{ value: "", label: "全部服务商" }, ...PROVIDER_OPTIONS]}
+              icon={<IconFilter size={14} className="text-gh-text-muted" />}
             />
 
             <input
@@ -215,7 +218,7 @@ export const PoolAdmin: React.FC = () => {
                 pagination.reset();
               }}
               placeholder="分组 ID"
-              className="w-24 bg-gh-canvas-subtle border border-gh-border rounded-lg px-3 py-2 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent"
+              className="w-24 bg-gh-canvas-subtle border border-gh-border rounded-lg px-3 py-2 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
             />
 
             <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -230,7 +233,7 @@ export const PoolAdmin: React.FC = () => {
                   pagination.reset();
                 }}
                 placeholder="搜索邮箱..."
-                className="w-full bg-gh-canvas-subtle border border-gh-border rounded-lg pl-9 pr-3 py-2 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent"
+                className="w-full bg-gh-canvas-subtle border border-gh-border rounded-lg pl-9 pr-3 py-2 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
               />
             </div>
           </div>
@@ -251,9 +254,16 @@ export const PoolAdmin: React.FC = () => {
             <div className="divide-y divide-gh-border/50">
               <AnimatePresence mode="wait">
                 {loading ? (
-                  <LoadingState />
+                  <Empty size="compact" aria-busy="true">
+                    <EmptyMedia>
+                      <Spin size="md" />
+                    </EmptyMedia>
+                    <EmptyDescription>加载中...</EmptyDescription>
+                  </Empty>
                 ) : accounts.length === 0 ? (
-                  <EmptyState message="暂无号池账号" />
+                  <Empty size="compact">
+                    <EmptyDescription>暂无号池账号</EmptyDescription>
+                  </Empty>
                 ) : (
                   accounts.map((acct, i) => {
                     const statusColor = POOL_STATUS_COLORS[acct.pool_status] || "#6e7681";
@@ -279,7 +289,7 @@ export const PoolAdmin: React.FC = () => {
                           <span className="text-xs text-gh-text-secondary">{acct.provider}</span>
                         </div>
                         <div className="w-24 shrink-0 flex justify-center">
-                          <Badge color={statusColor}>
+                          <Badge variant="outline" style={tint(statusColor)}>
                             {POOL_STATUS_LABELS[acct.pool_status] || acct.pool_status}
                           </Badge>
                         </div>
@@ -313,7 +323,7 @@ export const PoolAdmin: React.FC = () => {
                                 }
                               }}
                               disabled={actionLoading === acct.id}
-                              className="px-1.5 py-0.5 text-[11px] font-medium rounded border transition-colors hover:brightness-125 disabled:opacity-50"
+                              className="px-1.5 py-0.5 text-[11px] font-medium rounded-sm border transition-colors hover:brightness-125 disabled:opacity-50"
                               style={{
                                 borderColor: ACTION_COLORS[action] + "50",
                                 color: ACTION_COLORS[action],
@@ -332,28 +342,32 @@ export const PoolAdmin: React.FC = () => {
             </div>
           </div>
 
-          <Pagination
-            currentPage={pagination.page}
-            totalPages={pagination.totalPages}
-            hasPrev={pagination.hasPrev}
-            hasNext={pagination.hasNext}
-            onPrev={pagination.goPrev}
-            onNext={pagination.goNext}
-          />
+          {pagination.totalPages > 1 && (
+            <PaginationBar
+              page={pagination.page}
+              total={pagination.totalPages}
+              pageSize={1}
+              onPageChange={pagination.goTo}
+            />
+          )}
         </motion.div>
       </div>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={!!confirmAction}
         title="确认操作"
-        message={
+        description={
           confirmAction
             ? `确定要对账号 #${confirmAction.account.id} 执行 ${getActionLabel(confirmAction.account, confirmAction.action)} 操作吗？`
             : ""
         }
         confirmLabel="确认"
-        onConfirm={() => confirmAction && handleAction(confirmAction.account, confirmAction.action)}
-        onCancel={() => setConfirmAction(null)}
+        onConfirm={async () => {
+          if (confirmAction) await handleAction(confirmAction.account, confirmAction.action);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
       />
     </div>
   );

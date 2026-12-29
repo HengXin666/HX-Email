@@ -1,7 +1,9 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Spin } from "@hx/ui/ui/spin";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { IconActivity, IconDatabase, IconRefresh } from "../../components/icons";
-import { Button, Card } from "../../components/ui/Primitives";
 
 interface RuntimeStatus {
   polling: {
@@ -73,7 +75,7 @@ export const DeliveryRuntimeCard: React.FC = () => {
   const poolTone: StatusItemProps["tone"] = status?.pool.enabled ? "success" : "normal";
 
   return (
-    <Card className="p-5">
+    <Card className="block py-0 p-5">
       <div className="flex items-center justify-between gap-3 mb-3">
         <div>
           <h4 className="text-xs font-semibold text-gh-text-muted uppercase tracking-wider">
@@ -81,7 +83,8 @@ export const DeliveryRuntimeCard: React.FC = () => {
           </h4>
           <p className="mt-1 text-xs text-gh-text-secondary">轮询、消息投递和外部邮箱池</p>
         </div>
-        <Button variant="ghost" size="sm" onClick={loadStatus} loading={isLoading}>
+        <Button disabled={isLoading} variant="ghost" size="sm" onClick={loadStatus}>
+          {isLoading && <Spin size="sm" />}
           <IconRefresh size={13} /> 刷新
         </Button>
       </div>

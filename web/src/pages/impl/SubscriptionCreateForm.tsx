@@ -1,14 +1,21 @@
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
 import React, { useState } from "react";
+import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconPlus } from "../../components/icons";
-import { Badge, Button, Card, Checkbox, Input, Select } from "../../components/ui/Primitives";
-import { useToast } from "../../components/ui/Toast";
+import { OptionSelect } from "../../components/OptionSelect";
 import type {
   RouterDelivery,
   RouterDirection,
   RouterSource,
   RouterSubscription,
 } from "../../types/messaging";
+import { tint } from "../../utils/tint";
 import { sourceChoices } from "./subscription_snippets";
 
 interface Props {
@@ -21,7 +28,6 @@ const message = (error: unknown, fallback: string): string =>
 
 /** New subscription: source, filter, and how it is delivered (pull or webhook). */
 export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) => {
-  const { toast } = useToast();
   const [form, setForm] = useState({
     source: "",
     name: "",
@@ -36,11 +42,11 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
 
   const create = async () => {
     if (!form.source.trim()) {
-      toast("先填来源，例如 qq:1/group", "error");
+      toast.error("先填来源，例如 qq:1/group");
       return;
     }
     if (form.delivery === "webhook" && !/^https?:\/\//.test(form.webhookUrl.trim())) {
-      toast("Webhook 需要一个 http(s) 地址", "error");
+      toast.error("Webhook 需要一个 http(s) 地址");
       return;
     }
     try {
@@ -57,23 +63,24 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
           exclude_self: form.excludeSelf,
         },
       });
-      toast(`已创建订阅 #${created.id}`, "success");
+      toast.success(`已创建订阅 #${created.id}`);
       onCreated(created);
     } catch (error) {
-      toast(message(error, "创建失败"), "error");
+      toast.error(message(error, "创建失败"));
     }
   };
 
   return (
-    <Card className="p-4 space-y-3">
+    <Card className="block py-0 p-4 space-y-3">
       <h3 className="text-sm font-semibold text-gh-text">新建订阅</h3>
       {sources.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {sources.flatMap((src) =>
             sourceChoices(src.platform, src.instance_id).map((choice) => (
               <Badge
+                variant="outline"
                 key={choice}
-                color={form.source === choice ? "#58a6ff" : "#8b949e"}
+                style={tint(form.source === choice ? "#58a6ff" : "#8b949e")}
                 onClick={() => setForm({ ...form, source: choice })}
               >
                 {src.name || src.platform} · {choice}
@@ -83,27 +90,30 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
         </div>
       )}
       <div className="grid md:grid-cols-3 gap-3">
-        <Input
-          label="来源 (会话或前缀)"
-          placeholder="qq:1/group 或 github:2/repo/owner/name"
-          value={form.source}
-          onChange={(event) => setForm({ ...form, source: event.target.value })}
-        />
-        <Input
-          label="名称"
-          placeholder="例如 客服机器人"
-          value={form.name}
-          onChange={(event) => setForm({ ...form, name: event.target.value })}
-        />
-        <Input
-          label="文本包含"
-          placeholder="留空表示不过滤"
-          value={form.contains}
-          onChange={(event) => setForm({ ...form, contains: event.target.value })}
-        />
+        <Field label="来源 (会话或前缀)">
+          <Input
+            placeholder="qq:1/group 或 github:2/repo/owner/name"
+            value={form.source}
+            onChange={(event) => setForm({ ...form, source: event.target.value })}
+          />
+        </Field>
+        <Field label="名称">
+          <Input
+            placeholder="例如 客服机器人"
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+          />
+        </Field>
+        <Field label="文本包含">
+          <Input
+            placeholder="留空表示不过滤"
+            value={form.contains}
+            onChange={(event) => setForm({ ...form, contains: event.target.value })}
+          />
+        </Field>
       </div>
       <div className="flex flex-wrap items-end gap-4">
-        <Select
+        <OptionSelect
           label="投递方式"
           value={form.delivery}
           onChange={(value) => setForm({ ...form, delivery: value as RouterDelivery })}
@@ -115,17 +125,18 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
         />
         {form.delivery === "webhook" && (
           <div className="flex-1 min-w-64">
-            <Input
-              label="Webhook 地址"
-              placeholder="https://your-agent.example/hx-hook"
-              value={form.webhookUrl}
-              onChange={(event) => setForm({ ...form, webhookUrl: event.target.value })}
-            />
+            <Field label="Webhook 地址">
+              <Input
+                placeholder="https://your-agent.example/hx-hook"
+                value={form.webhookUrl}
+                onChange={(event) => setForm({ ...form, webhookUrl: event.target.value })}
+              />
+            </Field>
           </div>
         )}
       </div>
       <div className="flex flex-wrap items-end gap-4">
-        <Select
+        <OptionSelect
           label="方向"
           value={form.direction}
           onChange={(value) => setForm({ ...form, direction: value as RouterDirection })}
@@ -136,22 +147,26 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
           ]}
           className="w-32"
         />
-        <Checkbox
-          label="排除自己发的"
-          checked={form.excludeSelf}
-          onChange={(checked) => setForm({ ...form, excludeSelf: checked })}
-        />
-        <Checkbox
-          label="只要 @我"
-          checked={form.mentionSelf}
-          onChange={(checked) => setForm({ ...form, mentionSelf: checked })}
-        />
-        <Checkbox
-          label="从最早的消息开始"
-          checked={form.earliest}
-          onChange={(checked) => setForm({ ...form, earliest: checked })}
-        />
-        <Button variant="primary" icon={<IconPlus size={14} />} onClick={create}>
+        <Field orientation="horizontal" label="排除自己发的">
+          <Checkbox
+            checked={form.excludeSelf}
+            onCheckedChange={(state) => setForm({ ...form, excludeSelf: state === true })}
+          />
+        </Field>
+        <Field orientation="horizontal" label="只要 @我">
+          <Checkbox
+            checked={form.mentionSelf}
+            onCheckedChange={(state) => setForm({ ...form, mentionSelf: state === true })}
+          />
+        </Field>
+        <Field orientation="horizontal" label="从最早的消息开始">
+          <Checkbox
+            checked={form.earliest}
+            onCheckedChange={(state) => setForm({ ...form, earliest: state === true })}
+          />
+        </Field>
+        <Button variant="default" onClick={create}>
+          {<IconPlus size={14} />}
           创建订阅
         </Button>
       </div>

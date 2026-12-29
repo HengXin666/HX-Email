@@ -1,3 +1,9 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { api } from "../../../api/client";
@@ -11,9 +17,6 @@ import {
   IconServer,
   IconZap,
 } from "../../../components/icons";
-import { ConfirmModal } from "../../../components/ui/ConfirmModal";
-import { Button, Card, Input } from "../../../components/ui/Primitives";
-import { Spinner } from "../../../components/ui/Spinner";
 import { useApp } from "../../../store/AppContext";
 import { formatRelativeTime } from "../../../utils/time";
 import { SectionHeader, SettingsTabFrame, SettingsToggle, TestResult } from "../SettingsControls";
@@ -214,22 +217,25 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
 
   return (
     <SettingsTabFrame tabKey="basic">
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>登录密码</SectionHeader>
         <div className="max-w-md space-y-3">
-          <Input
-            label="新密码"
-            type="password"
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-          />
-          <Input
-            label="确认密码"
-            type="password"
-            value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-          />
-          <Button variant="primary" onClick={handlePasswordSave} loading={isSavingPassword}>
+          <Field label="新密码">
+            <Input
+              type="password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+            />
+          </Field>
+          <Field label="确认密码">
+            <Input
+              type="password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+            />
+          </Field>
+          <Button disabled={isSavingPassword} variant="default" onClick={handlePasswordSave}>
+            {isSavingPassword && <Spin size="sm" />}
             更新密码
           </Button>
         </div>
@@ -238,7 +244,7 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
       {user?.is_admin && <GoogleVerificationCard toast={toast} />}
 
       {user?.is_admin && (
-        <Card className="p-5">
+        <Card className="block py-0 p-5">
           <SectionHeader>验证码 AI</SectionHeader>
           <div className="max-w-lg space-y-3">
             <div className="flex items-center justify-between rounded-md border border-gh-border bg-gh-canvas-inset p-3">
@@ -253,26 +259,29 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
                 }
               />
             </div>
-            <Input
-              label="Base URL"
-              value={settings.verification_ai_base_url || ""}
-              onChange={(event) => setSetting("verification_ai_base_url", event.target.value)}
-              placeholder="https://api.openai.com/v1"
-            />
-            <Input
-              label="Model ID"
-              value={settings.verification_ai_model || ""}
-              onChange={(event) => setSetting("verification_ai_model", event.target.value)}
-              placeholder="gpt-4o-mini"
-            />
+            <Field label="Base URL">
+              <Input
+                value={settings.verification_ai_base_url || ""}
+                onChange={(event) => setSetting("verification_ai_base_url", event.target.value)}
+                placeholder="https://api.openai.com/v1"
+              />
+            </Field>
+            <Field label="Model ID">
+              <Input
+                value={settings.verification_ai_model || ""}
+                onChange={(event) => setSetting("verification_ai_model", event.target.value)}
+                placeholder="gpt-4o-mini"
+              />
+            </Field>
             <div className="flex items-end gap-2">
               <div className="flex-1">
-                <Input
-                  label="API Key"
-                  type={isAPIKeyVisible ? "text" : "password"}
-                  value={settings.verification_ai_api_key || ""}
-                  onChange={(event) => setSetting("verification_ai_api_key", event.target.value)}
-                />
+                <Field label="API Key">
+                  <Input
+                    type={isAPIKeyVisible ? "text" : "password"}
+                    value={settings.verification_ai_api_key || ""}
+                    onChange={(event) => setSetting("verification_ai_api_key", event.target.value)}
+                  />
+                </Field>
               </div>
               <Button
                 variant="ghost"
@@ -281,7 +290,8 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
               >
                 {isAPIKeyVisible ? <IconCheck size={13} /> : <IconKey size={13} />}
               </Button>
-              <Button variant="secondary" size="sm" onClick={handleAITest} loading={isTestingAI}>
+              <Button disabled={isTestingAI} variant="outline" size="sm" onClick={handleAITest}>
+                {isTestingAI && <Spin size="sm" />}
                 <IconZap size={13} /> 测试
               </Button>
             </div>
@@ -290,7 +300,7 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
         </Card>
       )}
 
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>凭证刷新（OAuth token）</SectionHeader>
         <div className="max-w-lg space-y-3">
           <div className="rounded-md border border-gh-border bg-gh-canvas-inset p-3 text-xs text-gh-text-secondary">
@@ -298,20 +308,22 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
             秒后再刷新，避免同批秒级连刷被微软风控引擎聚类标记为 compromised（security interrupt for
             collecting proof，20260823 实测： 4 个账号同一刷新批次 3 秒内同时被标）。
           </div>
-          <Input
-            label="批量刷新错峰上限（秒，0 = 关闭错峰）"
-            type="number"
-            value={settings.refresh_stagger_max_seconds ?? "20"}
-            onChange={(event) => setSetting("refresh_stagger_max_seconds", event.target.value)}
-          />
-          <Input
-            label="全局刷新并发数（1..64，默认 8）"
-            type="number"
-            min="1"
-            max="64"
-            value={settings.refresh_concurrent_workers ?? "8"}
-            onChange={(event) => setSetting("refresh_concurrent_workers", event.target.value)}
-          />
+          <Field label="批量刷新错峰上限（秒，0 = 关闭错峰）">
+            <Input
+              type="number"
+              value={settings.refresh_stagger_max_seconds ?? "20"}
+              onChange={(event) => setSetting("refresh_stagger_max_seconds", event.target.value)}
+            />
+          </Field>
+          <Field label="全局刷新并发数（1..64，默认 8）">
+            <Input
+              type="number"
+              min="1"
+              max="64"
+              value={settings.refresh_concurrent_workers ?? "8"}
+              onChange={(event) => setSetting("refresh_concurrent_workers", event.target.value)}
+            />
+          </Field>
           <GlobalRefreshCard toast={toast} />
           <div className="flex items-center justify-between rounded-md border border-gh-border bg-gh-canvas-inset p-3">
             <div>
@@ -325,14 +337,15 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
               onChange={(value) => setSetting("refresh_schedule_enabled", value ? "true" : "false")}
             />
           </div>
-          <Input
-            label="定时刷新间隔（秒，60..86400，默认 3600）"
-            type="number"
-            value={settings.refresh_schedule_interval_seconds ?? "3600"}
-            onChange={(event) =>
-              setSetting("refresh_schedule_interval_seconds", event.target.value)
-            }
-          />
+          <Field label="定时刷新间隔（秒，60..86400，默认 3600）">
+            <Input
+              type="number"
+              value={settings.refresh_schedule_interval_seconds ?? "3600"}
+              onChange={(event) =>
+                setSetting("refresh_schedule_interval_seconds", event.target.value)
+              }
+            />
+          </Field>
           <div>
             <div className="mb-2 text-sm text-gh-text">最近刷新时间（按最近刷新排序）</div>
             <div className="max-h-60 divide-y divide-gh-border overflow-y-auto rounded-md border border-gh-border">
@@ -372,7 +385,7 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
         </div>
       </Card>
 
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <SectionHeader>系统状态</SectionHeader>
         <div className="max-w-md space-y-2">
           <StatusRow icon={IconActivity} label="应用版本" value={version || "..."} />
@@ -409,7 +422,7 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
               )}
               {!isUpdating && updateStatus?.available && (
                 <Button
-                  variant="primary"
+                  variant="default"
                   size="sm"
                   className="mt-2"
                   onClick={() => setIsUpdateDialogOpen(true)}
@@ -419,7 +432,7 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
               )}
               {isUpdating && (
                 <div className="mt-2 flex items-center gap-2 text-xs text-gh-text-secondary">
-                  <Spinner size={14} />
+                  <Spin size={14} />
                   {updateStatus?.phase ? `正在更新（${updateStatus.phase}）…` : "正在更新…"}
                 </div>
               )}
@@ -433,11 +446,12 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
             />
           )}
           <Button
-            variant="secondary"
+            disabled={isLoadingAnnouncement}
+            variant="outline"
             size="sm"
             onClick={handleAnnouncement}
-            loading={isLoadingAnnouncement}
           >
+            {isLoadingAnnouncement && <Spin size="sm" />}
             <IconDownload size={13} /> 获取更新公告
           </Button>
           {announcement && (
@@ -464,14 +478,15 @@ export const BasicSettingsTab: React.FC<SettingsTabProps> = ({
           )}
         </div>
       </Card>
-      <ConfirmModal
+      <ConfirmDialog
         open={isUpdateDialogOpen}
         title={`更新到 ${displayVersion(announcement?.latest_version ?? "")}`}
-        message="将自动拉取最新镜像并重建容器，服务会短暂中断（约 10~60 秒），更新期间请勿关闭页面。是否继续？"
+        description="将自动拉取最新镜像并重建容器，服务会短暂中断（约 10~60 秒），更新期间请勿关闭页面。是否继续？"
         confirmLabel="确认更新"
-        loading={isUpdating}
-        onConfirm={() => void startUpdate()}
-        onCancel={() => setIsUpdateDialogOpen(false)}
+        onConfirm={startUpdate}
+        onOpenChange={(open) => {
+          if (!open) setIsUpdateDialogOpen(false);
+        }}
       />
     </SettingsTabFrame>
   );

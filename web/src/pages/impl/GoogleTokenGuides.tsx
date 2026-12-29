@@ -1,6 +1,6 @@
+import { Card } from "@hx/ui/ui/card";
 import React from "react";
 import { IconCheck, IconCode, IconKey } from "../../components/icons";
-import { Card } from "../../components/ui/Primitives";
 
 const Step: React.FC<{ number: number; title: string; children: React.ReactNode }> = ({
   number,
@@ -27,7 +27,7 @@ const CodeBlock: React.FC<{ children: string }> = ({ children }) => (
 export function GoogleTokenGuide() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gh-text">
           <IconKey size={14} /> Google 一键授权流程
         </h2>
@@ -48,7 +48,7 @@ export function GoogleTokenGuide() {
           </Step>
         </div>
       </Card>
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gh-text">
           <IconCheck size={14} /> 持久化与安全
         </h2>
@@ -65,7 +65,7 @@ export function GoogleTokenGuide() {
 export function GoogleTokenApiGuide() {
   return (
     <div className="space-y-5">
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-gh-text">
           <IconCode size={14} /> Google OAuth API 顺序
         </h2>
@@ -82,7 +82,7 @@ export function GoogleTokenApiGuide() {
           </Step>
         </div>
       </Card>
-      <Card className="space-y-4 p-5">
+      <Card className="block py-0 space-y-4 p-5">
         <CodeBlock>{`PUT /api/v1/google-oauth/config
 {
   "client_id": "<google client id>",

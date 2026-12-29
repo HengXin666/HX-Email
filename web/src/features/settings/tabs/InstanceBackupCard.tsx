@@ -1,3 +1,7 @@
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
+import { Spin } from "@hx/ui/ui/spin";
 import type React from "react";
 import type { ChangeEvent } from "react";
 import { useRef, useState } from "react";
@@ -9,8 +13,6 @@ import {
   IconDownload,
   IconUpload,
 } from "../../../components/icons";
-import { ConfirmModal } from "../../../components/ui/ConfirmModal";
-import { Button, Card } from "../../../components/ui/Primitives";
 import { useApp } from "../../../store/AppContext";
 import { SectionHeader } from "../SettingsControls";
 import type { Toast } from "../types";
@@ -66,7 +68,7 @@ export const InstanceBackupCard: React.FC<InstanceBackupCardProps> = ({ toast })
 
   return (
     <>
-      <Card className="p-5">
+      <Card className="block py-0 p-5">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gh-accent/10 text-gh-accent">
             <IconDatabase size={16} />
@@ -81,17 +83,17 @@ export const InstanceBackupCard: React.FC<InstanceBackupCardProps> = ({ toast })
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Button
-            variant="secondary"
+            variant="outline"
             onClick={() => void handleExport()}
-            loading={isExporting}
-            disabled={isImporting}
+            disabled={isImporting || isExporting}
             className="min-h-10"
           >
+            {isExporting && <Spin size="sm" />}
             <IconDownload size={15} />
             导出完整实例
           </Button>
           <Button
-            variant="primary"
+            variant="default"
             onClick={() => fileInputRef.current?.click()}
             disabled={isExporting || isImporting}
             className="min-h-10"
@@ -131,15 +133,16 @@ export const InstanceBackupCard: React.FC<InstanceBackupCardProps> = ({ toast })
         </div>
       </Card>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={selectedFile !== null}
         title="恢复实例备份"
-        message={`将用 ${selectedFile?.name ?? "此文件"} 替换当前实例数据。恢复成功后需要使用备份中的管理员账号重新登录。`}
+        description={`将用 ${selectedFile?.name ?? "此文件"} 替换当前实例数据。恢复成功后需要使用备份中的管理员账号重新登录。`}
         confirmLabel="恢复并重新登录"
-        loading={isImporting}
-        onConfirm={() => void handleImport()}
-        onCancel={() => {
-          if (!isImporting) setSelectedFile(null);
+        onConfirm={handleImport}
+        onOpenChange={(open) => {
+          if (!open) {
+            if (!isImporting) setSelectedFile(null);
+          }
         }}
       />
     </>

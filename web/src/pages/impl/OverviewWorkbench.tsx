@@ -1,3 +1,4 @@
+import { Button } from "@hx/ui/ui/button";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   IconChevronRight,
@@ -8,7 +9,6 @@ import {
   IconMail,
   IconRefresh,
 } from "../../components/icons";
-import { Button } from "../../components/ui/Primitives";
 import type {
   ActivityStats,
   EmailAccount,
@@ -226,7 +226,7 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
                   邮箱
                 </button>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   className="whitespace-nowrap"
                   onClick={() => onNavigate("/accounts")}

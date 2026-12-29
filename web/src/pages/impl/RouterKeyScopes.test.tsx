@@ -1,8 +1,9 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
-import { ToastProvider } from "../../components/ui/Toast";
 import { DEFAULT_SCOPES, KeyScopeEditor, ScopePicker } from "./RouterKeyScopes";
 import { SubscriptionIntegration } from "./SubscriptionIntegration";
 
@@ -72,9 +73,10 @@ describe("router key scopes", () => {
       .spyOn(api, "updateRouterKeyScopes")
       .mockResolvedValue({ id: 5, scopes: ["router:read"] });
     render(
-      <ToastProvider>
+      <ThemeProvider>
         <SubscriptionIntegration selected={null} />
-      </ToastProvider>,
+        <Toaster />
+      </ThemeProvider>,
     );
     expect(await screen.findByTestId("scopes-5")).toHaveTextContent("router:read mcp");
     for (const scope of DEFAULT_SCOPES.filter((item) => item !== "router:read")) {

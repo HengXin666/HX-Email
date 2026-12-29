@@ -1,9 +1,9 @@
+import { ThemeProvider } from "@hx/ui/theme";
+import { Toaster } from "@hx/ui/ui/sonner";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
-
 import App from "./App";
-import { ToastProvider } from "./components/ui/Toast";
 import { Login } from "./pages/Login";
 import { AppProvider, useApp } from "./store/AppContext";
 
@@ -28,9 +28,10 @@ test("renders the all-web login experience", () => {
   render(
     <MemoryRouter initialEntries={["/login"]}>
       <AppProvider>
-        <ToastProvider>
+        <ThemeProvider>
           <App />
-        </ToastProvider>
+          <Toaster />
+        </ThemeProvider>
       </AppProvider>
     </MemoryRouter>,
   );
@@ -87,9 +88,10 @@ test("logout suppresses saved auto-login credentials", async () => {
   render(
     <MemoryRouter initialEntries={["/overview"]}>
       <AppProvider>
-        <ToastProvider>
+        <ThemeProvider>
           <LogoutHarness />
-        </ToastProvider>
+          <Toaster />
+        </ThemeProvider>
       </AppProvider>
     </MemoryRouter>,
   );

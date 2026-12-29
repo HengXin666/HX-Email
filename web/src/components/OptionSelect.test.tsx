@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { expect, test, vi } from "vitest";
-import { Select } from "./Primitives";
+import { OptionSelect } from "./OptionSelect";
 
 test("select uses the Radix combobox instead of a native select", async () => {
   const onChange = vi.fn();
   const { container } = render(
-    <Select
+    <OptionSelect
       label="服务商"
       value="microsoft"
       onChange={onChange}

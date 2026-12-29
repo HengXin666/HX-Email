@@ -10,6 +10,16 @@ const EMAIL_BODY_STYLE = {
 } as React.CSSProperties;
 const OUTLOOK_ALIAS_MANAGE_URL = "https://account.live.com/names/manage";
 
+import { Badge } from "@hx/ui/ui/badge";
+import { Button } from "@hx/ui/ui/button";
+import { Card } from "@hx/ui/ui/card";
+import { Checkbox } from "@hx/ui/ui/checkbox";
+import { ConfirmDialog } from "@hx/ui/ui/confirm-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
+import { Field } from "@hx/ui/ui/field";
+import { Input } from "@hx/ui/ui/input";
+import { Spin } from "@hx/ui/ui/spin";
+import { toast } from "sonner";
 import { api, streamRefresh } from "../api/client";
 import {
   IconAlertTriangle,
@@ -35,11 +45,7 @@ import {
   IconUser,
   IconX,
 } from "../components/icons";
-import { ConfirmModal } from "../components/ui/ConfirmModal";
-import { CopyButton } from "../components/ui/CopyButton";
-import { Badge, Button, Card, Checkbox, Input, Modal, Select } from "../components/ui/Primitives";
-import { EmptyState, LoadingState } from "../components/ui/StateDisplay";
-import { useToast } from "../components/ui/Toast";
+import { OptionSelect } from "../components/OptionSelect";
 import { useGroupTokenStatusPolling } from "../hooks/useGroupTokenStatusPolling";
 import { useApp } from "../store/AppContext";
 import type {
@@ -58,6 +64,7 @@ import { copyToClipboard } from "../utils/clipboard";
 import { accountCredentialState, type CredentialState } from "../utils/credential";
 import { looksLikeHtml, sanitizeHtml } from "../utils/html";
 import { formatDateTimeFull, formatRelativeTime } from "../utils/time";
+import { tint } from "../utils/tint";
 import { mergeCodeBaseline, waitForFreshCode } from "../utils/verification";
 import { GoogleOAuthControls } from "./impl/GoogleOAuthControls";
 import { GoogleOAuthCreatePath } from "./impl/GoogleOAuthCreatePath";
@@ -148,7 +155,7 @@ const GroupSidebar: React.FC<{
     refreshGroupTokenStatus,
     user,
   } = useApp();
-  const { toast } = useToast();
+
   const [editingGroup, setEditingGroup] = useState<number | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState("");
@@ -249,15 +256,14 @@ const GroupSidebar: React.FC<{
           : `/email-accounts/refresh/group/${target}`;
       await streamRefresh(url, {}, (e: SSERefreshEvent) => {
         if (e.type === "complete") {
-          toast(
+          toast[(e.failed ?? 0) > 0 ? "error" : "success"](
             `巡查完成: 成功 ${e.success ?? 0}, 失败 ${e.failed ?? 0}`,
-            (e.failed ?? 0) > 0 ? "error" : "success",
           );
         }
       });
       await Promise.all([refreshAccounts(), refreshEmails(), refreshGroupTokenStatus()]);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setPatrollingTarget(null);
     }
@@ -267,11 +273,11 @@ const GroupSidebar: React.FC<{
     if (!newName.trim()) return;
     try {
       await createGroup(newName.trim(), newColor, newProxy, newNotify, newPolling, newProvider);
-      toast("分组已创建", "success");
+      toast.success("分组已创建");
       setNewName("");
       setShowNew(false);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     }
   };
 
@@ -285,9 +291,9 @@ const GroupSidebar: React.FC<{
     try {
       await deleteGroup(id);
       if (selectedGroupId === id) onSelect(null);
-      toast("分组已删除", "success");
+      toast.success("分组已删除");
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setDeleteConfirmId(null);
     }
@@ -300,7 +306,7 @@ const GroupSidebar: React.FC<{
     try {
       await reorderGroups(next.map((g: Group) => g.id));
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
       setOrderedGroups(groups);
     } finally {
       draggingRef.current = false;
@@ -330,12 +336,12 @@ const GroupSidebar: React.FC<{
     setBulkDeleteLoading(true);
     try {
       await deleteGroups(ids);
-      toast(`已删除 ${ids.length} 个分组`, "success");
+      toast.success(`已删除 ${ids.length} 个分组`);
       if (selectedGroupId !== null && ids.includes(selectedGroupId)) onSelect(null);
       setSelectedGroupIds(new Set());
       setBulkDeleteOpen(false);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setBulkDeleteLoading(false);
     }
@@ -447,7 +453,7 @@ const GroupSidebar: React.FC<{
                   e.stopPropagation();
                   void runPatrol("ungrouped");
                 }}
-                className="p-0.5 rounded text-gh-text-muted/60 hover:text-gh-accent transition-colors shrink-0"
+                className="p-0.5 rounded-sm text-gh-text-muted/60 hover:text-gh-accent transition-colors shrink-0"
                 title="巡查未分组账号的 Token"
               >
                 <IconRefresh size={12} />
@@ -467,7 +473,7 @@ const GroupSidebar: React.FC<{
           </div>
           <div className="flex gap-1.5">
             <Button
-              variant="danger"
+              variant="destructive"
               size="sm"
               className="flex-1"
               disabled={selectedGroupIds.size === 0}
@@ -483,61 +489,84 @@ const GroupSidebar: React.FC<{
       )}
 
       {/* 创建分组 */}
-      <Modal
+      <Dialog
         open={showNew}
-        onClose={() => setShowNew(false)}
-        title="创建分组"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setShowNew(false)}>
-              取消
-            </Button>
-            <Button variant="primary" onClick={handleCreate}>
-              创建
-            </Button>
-          </>
-        }
+        onOpenChange={(open) => {
+          if (!open) setShowNew(false);
+        }}
       >
-        <div className="space-y-3">
-          <Input
-            label="分组名称"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="例如：工作"
-          />
-          <div>
-            <label className="text-xs font-medium text-gh-text-muted block mb-1.5">颜色</label>
-            <div className="flex gap-2 flex-wrap">
-              {COLORS.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setNewColor(c)}
-                  className={`w-7 h-7 rounded-full transition-all ${
-                    newColor === c
-                      ? "ring-2 ring-gh-text ring-offset-2 ring-offset-gh-canvas-subtle scale-110"
-                      : ""
-                  }`}
-                  style={{ background: c }}
-                />
-              ))}
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>创建分组</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Field label="分组名称">
+              <Input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="例如：工作"
+              />
+            </Field>
+            <div>
+              <label className="text-xs font-medium text-gh-text-muted block mb-1.5">颜色</label>
+              <div className="flex gap-2 flex-wrap">
+                {COLORS.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setNewColor(c)}
+                    className={`w-7 h-7 rounded-full transition-all ${
+                      newColor === c
+                        ? "ring-2 ring-gh-text ring-offset-2 ring-offset-gh-canvas-subtle scale-110"
+                        : ""
+                    }`}
+                    style={{ background: c }}
+                  />
+                ))}
+              </div>
             </div>
+            <Field label="代理地址（可选）">
+              <Input
+                value={newProxy}
+                onChange={(e) => setNewProxy(e.target.value)}
+                placeholder="例如: 127.0.0.1:7890 或 http://host:port"
+              />
+            </Field>
+            <OptionSelect
+              label="限定渠道（可选）"
+              value={newProvider}
+              onChange={(v) => setNewProvider(v)}
+              options={PROVIDER_CHANNEL_OPTIONS}
+            />
+            <Field orientation="horizontal" label="自动轮询组内邮箱">
+              <Checkbox
+                checked={newPolling}
+                onCheckedChange={(state) => setNewPolling(state === true)}
+              />
+            </Field>
+            <Field orientation="horizontal" label="发送新邮件通知与转发">
+              <Checkbox
+                checked={newNotify}
+                onCheckedChange={(state) => setNewNotify(state === true)}
+              />
+            </Field>
           </div>
-          <Input
-            label="代理地址（可选）"
-            value={newProxy}
-            onChange={(e) => setNewProxy(e.target.value)}
-            placeholder="例如: 127.0.0.1:7890 或 http://host:port"
-          />
-          <Select
-            label="限定渠道（可选）"
-            value={newProvider}
-            onChange={(v) => setNewProvider(v)}
-            options={PROVIDER_CHANNEL_OPTIONS}
-          />
-          <Checkbox label="自动轮询组内邮箱" checked={newPolling} onChange={setNewPolling} />
-          <Checkbox label="发送新邮件通知与转发" checked={newNotify} onChange={setNewNotify} />
-        </div>
-      </Modal>
+          <DialogFooter>
+            {
+              <>
+                <Button variant="ghost" onClick={() => setShowNew(false)}>
+                  取消
+                </Button>
+                <Button variant="default" onClick={handleCreate}>
+                  创建
+                </Button>
+              </>
+            }
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 编辑分组 — key 确保切换分组时状态完全重置 */}
       <EditGroupModal
@@ -548,23 +577,26 @@ const GroupSidebar: React.FC<{
         onDelete={deleteGroup}
       />
 
-      <ConfirmModal
+      <ConfirmDialog
         open={deleteConfirmId !== null}
         title="删除分组"
-        message={`确定删除该分组吗？此操作不可撤销。`}
+        description={`确定删除该分组吗？此操作不可撤销。`}
         confirmLabel="删除"
         onConfirm={confirmDelete}
-        onCancel={() => setDeleteConfirmId(null)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteConfirmId(null);
+        }}
       />
 
-      <ConfirmModal
+      <ConfirmDialog
         open={bulkDeleteOpen}
         title="删除分组"
-        message={`确定删除选中的 ${selectedGroupIds.size} 个分组吗？此操作不可撤销。`}
+        description={`确定删除选中的 ${selectedGroupIds.size} 个分组吗？此操作不可撤销。`}
         confirmLabel="删除"
-        loading={bulkDeleteLoading}
         onConfirm={confirmBulkDelete}
-        onCancel={() => setBulkDeleteOpen(false)}
+        onOpenChange={(open) => {
+          if (!open) setBulkDeleteOpen(false);
+        }}
       />
     </div>
   );
@@ -617,7 +649,7 @@ const GroupItem: React.FC<{
         <button
           type="button"
           onPointerDown={(e) => dragControls.start(e)}
-          className="shrink-0 p-0.5 rounded text-gh-text-muted/40 hover:text-gh-text cursor-grab active:cursor-grabbing transition-colors"
+          className="shrink-0 p-0.5 rounded-sm text-gh-text-muted/40 hover:text-gh-text cursor-grab active:cursor-grabbing transition-colors"
           title="拖拽排序"
         >
           <IconGripVertical size={12} />
@@ -629,7 +661,7 @@ const GroupItem: React.FC<{
               e.stopPropagation();
               onToggleSelect();
             }}
-            className={`shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+            className={`shrink-0 w-4 h-4 rounded-sm border flex items-center justify-center transition-colors ${
               isSelected
                 ? "bg-gh-accent border-gh-accent shadow-[0_0_0_3px_rgba(88,166,255,0.14)]"
                 : "border-gh-border bg-gh-canvas-inset hover:border-gh-text-muted"
@@ -658,7 +690,7 @@ const GroupItem: React.FC<{
           className="flex-1 min-w-0 flex items-center gap-2 text-left text-sm"
         >
           <div
-            className="w-2.5 h-2.5 rounded-sm shrink-0"
+            className="w-2.5 h-2.5 rounded-xs shrink-0"
             style={{
               background: group.color,
               boxShadow: selected ? `0 0 6px ${group.color}` : "none",
@@ -750,7 +782,7 @@ const EditGroupModal: React.FC<{
   onDelete: (id: number) => Promise<any>;
 }> = ({ groupId, onClose, onUpdate, onDelete }) => {
   const { groups, refreshGroups } = useApp();
-  const { toast } = useToast();
+
   const g = groups.find((x) => x.id === groupId);
   const [name, setName] = useState(g?.name || "");
   const [color, setColor] = useState(g?.color || COLORS[0]);
@@ -790,10 +822,10 @@ const EditGroupModal: React.FC<{
         pollingEnabled,
         allowedProvider,
       );
-      toast("分组已更新", "success");
+      toast.success("分组已更新");
       onClose();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     }
   };
 
@@ -802,10 +834,10 @@ const EditGroupModal: React.FC<{
     setDeleting(true);
     try {
       await onDelete(g.id);
-      toast("分组已删除", "success");
+      toast.success("分组已删除");
       onClose();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setDeleting(false);
       setShowDeleteConfirm(false);
@@ -818,10 +850,10 @@ const EditGroupModal: React.FC<{
     try {
       await api.toggleGroupNotify(g.id, value);
       await refreshGroups();
-      toast(value ? "该分组的通知与转发已开启" : "该分组的通知与转发已暂停", "success");
+      toast.success(value ? "该分组的通知与转发已开启" : "该分组的通知与转发已暂停");
     } catch (err: any) {
       setNotifyEnabled(!value);
-      toast(err.message, "error");
+      toast.error(err.message);
     }
   };
 
@@ -831,10 +863,10 @@ const EditGroupModal: React.FC<{
     try {
       await api.toggleGroupPolling(g.id, value);
       await refreshGroups();
-      toast(value ? "该分组已加入自动轮询" : "该分组已暂停自动轮询", "success");
+      toast.success(value ? "该分组已加入自动轮询" : "该分组已暂停自动轮询");
     } catch (error: unknown) {
       setPollingEnabled(!value);
-      toast(error instanceof Error ? error.message : "更新分组轮询失败", "error");
+      toast.error(error instanceof Error ? error.message : "更新分组轮询失败");
     }
   };
 
@@ -854,103 +886,119 @@ const EditGroupModal: React.FC<{
 
   return (
     <>
-      <Modal
+      <Dialog
         open={!!groupId}
-        onClose={onClose}
-        title="编辑分组"
-        footer={
-          <>
-            <Button variant="danger" onClick={() => setShowDeleteConfirm(true)}>
-              删除
-            </Button>
-            <Button variant="ghost" onClick={onClose}>
-              取消
-            </Button>
-            <Button variant="primary" onClick={handleSave}>
-              保存
-            </Button>
-          </>
-        }
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
       >
-        <div className="space-y-3">
-          <Input label="分组名称" value={name} onChange={(e) => setName(e.target.value)} />
-          <div>
-            <label className="text-xs font-medium text-gh-text-muted block mb-1.5">颜色</label>
-            <div className="flex gap-2 flex-wrap">
-              {COLORS.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setColor(c)}
-                  className={`w-7 h-7 rounded-full transition-all ${
-                    color === c
-                      ? "ring-2 ring-gh-text ring-offset-2 ring-offset-gh-canvas-subtle scale-110"
-                      : ""
-                  }`}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
-          </div>
-          <div>
-            <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
-              代理地址（可选）
-            </label>
-            <div className="flex gap-2">
-              <div className="flex-1">
-                <Input
-                  value={proxyUrl}
-                  onChange={(e) => {
-                    setProxyUrl(e.target.value);
-                    setTestResult(null);
-                  }}
-                  placeholder="例如: 127.0.0.1:7890 或 http://host:port"
-                />
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>编辑分组</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Field label="分组名称">
+              <Input value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <div>
+              <label className="text-xs font-medium text-gh-text-muted block mb-1.5">颜色</label>
+              <div className="flex gap-2 flex-wrap">
+                {COLORS.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setColor(c)}
+                    className={`w-7 h-7 rounded-full transition-all ${
+                      color === c
+                        ? "ring-2 ring-gh-text ring-offset-2 ring-offset-gh-canvas-subtle scale-110"
+                        : ""
+                    }`}
+                    style={{ background: c }}
+                  />
+                ))}
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleTestProxy}
-                loading={testLoading}
-                disabled={!proxyUrl.trim()}
-              >
-                测试
-              </Button>
             </div>
-            {testResult && (
-              <div
-                className={`mt-1 text-xs ${testResult.success ? "text-green-400" : "text-red-400"}`}
-              >
-                {testResult.message}
+            <div>
+              <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
+                代理地址（可选）
+              </label>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <Input
+                    value={proxyUrl}
+                    onChange={(e) => {
+                      setProxyUrl(e.target.value);
+                      setTestResult(null);
+                    }}
+                    placeholder="例如: 127.0.0.1:7890 或 http://host:port"
+                  />
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleTestProxy}
+                  disabled={!proxyUrl.trim() || testLoading}
+                >
+                  {testLoading && <Spin size="sm" />}
+                  测试
+                </Button>
               </div>
-            )}
+              {testResult && (
+                <div
+                  className={`mt-1 text-xs ${testResult.success ? "text-green-400" : "text-red-400"}`}
+                >
+                  {testResult.message}
+                </div>
+              )}
+            </div>
+            <OptionSelect
+              label="限定渠道（可选）"
+              value={allowedProvider}
+              onChange={(value) => setAllowedProvider(value)}
+              options={PROVIDER_CHANNEL_OPTIONS}
+            />
+            <Field orientation="horizontal" label="自动轮询组内邮箱">
+              <Checkbox
+                checked={pollingEnabled}
+                onCheckedChange={(state) => void handleGroupPollingToggle(state === true)}
+              />
+            </Field>
+            <Field orientation="horizontal" label="发送新邮件通知与转发">
+              <Checkbox
+                checked={notifyEnabled}
+                onCheckedChange={(state) => void handleGroupNotifyToggle(state === true)}
+              />
+            </Field>
           </div>
-          <Select
-            label="限定渠道（可选）"
-            value={allowedProvider}
-            onChange={(value) => setAllowedProvider(value)}
-            options={PROVIDER_CHANNEL_OPTIONS}
-          />
-          <Checkbox
-            label="自动轮询组内邮箱"
-            checked={pollingEnabled}
-            onChange={(value: boolean) => void handleGroupPollingToggle(value)}
-          />
-          <Checkbox
-            label="发送新邮件通知与转发"
-            checked={notifyEnabled}
-            onChange={(value: boolean) => void handleGroupNotifyToggle(value)}
-          />
-        </div>
-      </Modal>
+          <DialogFooter>
+            {
+              <>
+                <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)}>
+                  删除
+                </Button>
+                <Button variant="ghost" onClick={onClose}>
+                  取消
+                </Button>
+                <Button variant="default" onClick={handleSave}>
+                  保存
+                </Button>
+              </>
+            }
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <ConfirmModal
+      <ConfirmDialog
         open={showDeleteConfirm}
         title="删除分组"
-        message={`确定删除分组「${g?.name || ""}」吗？此操作不可撤销。`}
+        description={`确定删除分组「${g?.name || ""}」吗？此操作不可撤销。`}
         confirmLabel="删除"
-        loading={deleting}
         onConfirm={handleDelete}
-        onCancel={() => setShowDeleteConfirm(false)}
+        onOpenChange={(open) => {
+          if (!open) setShowDeleteConfirm(false);
+        }}
       />
     </>
   );
@@ -1219,7 +1267,7 @@ const EmailList: React.FC<{
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索邮箱..."
-              className="w-full bg-gh-canvas-inset border border-gh-border rounded-md pl-8 pr-3 py-1.5 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent"
+              className="w-full bg-gh-canvas-inset border border-gh-border rounded-md pl-8 pr-3 py-1.5 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent"
             />
             <svg
               className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gh-text-secondary"
@@ -1236,7 +1284,7 @@ const EmailList: React.FC<{
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
           </div>
-          <Select
+          <OptionSelect
             value={sortOrder}
             onChange={(value) => setSortOrder(value as EmailSortOrder)}
             options={[
@@ -1349,7 +1397,6 @@ const EmailCard: React.FC<{
   onToggleBulkSelect,
   onRefreshAccount,
 }) => {
-  const { toast } = useToast();
   const { refreshAccounts, refreshEmails } = useApp();
   const [copied, setCopied] = useState(false);
   const [aliasesExpanded, setAliasesExpanded] = useState(false);
@@ -1391,13 +1438,12 @@ const EmailCard: React.FC<{
     try {
       const res = await api.refreshAccount(email.email_account_id!);
       const refreshStatus = res.status || (res.success ? "success" : "failed");
-      toast(
-        `刷新完成: ${res.email || email.address} - ${res.message || refreshStatus}`,
-        refreshStatus === "success" ? "success" : refreshStatus === "skipped" ? "info" : "error",
-      );
+      toast[
+        refreshStatus === "success" ? "success" : refreshStatus === "skipped" ? "info" : "error"
+      ](`刷新完成: ${res.email || email.address} - ${res.message || refreshStatus}`);
       onRefreshAccount?.();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setRefreshing(false);
     }
@@ -1409,10 +1455,10 @@ const EmailCard: React.FC<{
       email.address,
       () => {
         setCopied(true);
-        toast("已复制邮箱地址", "success");
+        toast.success("已复制邮箱地址");
         setTimeout(() => setCopied(false), 1500);
       },
-      () => toast("复制失败，请手动复制", "error"),
+      () => toast.error("复制失败，请手动复制"),
     );
   };
 
@@ -1420,8 +1466,8 @@ const EmailCard: React.FC<{
     e.stopPropagation();
     void copyText(
       address,
-      () => toast("已复制别名邮箱", "success"),
-      () => toast("复制失败，请手动复制", "error"),
+      () => toast.success("已复制别名邮箱"),
+      () => toast.error("复制失败，请手动复制"),
     );
   };
 
@@ -1431,7 +1477,7 @@ const EmailCard: React.FC<{
     type: "success" | "info" = "success",
   ): Promise<void> => {
     const copied = await copyToClipboard(code);
-    toast(copied ? successMessage : `验证码 ${code} 复制失败，请手动复制`, copied ? type : "error");
+    toast[copied ? type : "error"](copied ? successMessage : `验证码 ${code} 复制失败，请手动复制`);
   };
 
   const loadVerificationMatches = async (): Promise<VerificationMatch[]> => {
@@ -1485,11 +1531,10 @@ const EmailCard: React.FC<{
               "info",
             );
           } else {
-            toast(
+            toast.info(
               fallbackCode
                 ? "已找到旧验证码，正在等待新邮件..."
                 : "暂未找到验证码，正在等待新邮件...",
-              "info",
             );
           }
         },
@@ -1503,15 +1548,14 @@ const EmailCard: React.FC<{
             : `新验证码 ${outcome.code} 已复制`,
         );
       } else if (outcome.status === "timeout") {
-        toast(
+        toast.info(
           outcome.fallbackCode
             ? "等待结束：未收到新验证码，此前复制的可能是旧验证码"
             : "等待结束：未收到新邮件，请稍后重试",
-          "info",
         );
       }
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       if (codeWaitGenerationRef.current === generation) {
         setLoadingCode(false);
@@ -1528,11 +1572,11 @@ const EmailCard: React.FC<{
       } else {
         await api.activateUsableEmail(email.id);
       }
-      toast(`「${email.address}」已启用`, "success");
+      toast.success(`「${email.address}」已启用`);
       refreshAccounts();
       refreshEmails();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setActionLoading(false);
       setActionMode(null);
@@ -1548,11 +1592,11 @@ const EmailCard: React.FC<{
       } else {
         await api.deactivateUsableEmail(email.id);
       }
-      toast(`「${email.address}」已停用（数据保留）`, "success");
+      toast.success(`「${email.address}」已停用（数据保留）`);
       refreshAccounts();
       refreshEmails();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setActionLoading(false);
       setActionMode(null);
@@ -1565,15 +1609,15 @@ const EmailCard: React.FC<{
     try {
       if (hasAccount) {
         await api.deleteEmailAccount(email.email_account_id!);
-        toast(`「${email.address}」已彻底删除（含关联别名、绑定、日志等）`, "success");
+        toast.success(`「${email.address}」已彻底删除（含关联别名、绑定、日志等）`);
       } else {
         await api.deleteUsableEmail(email.id);
-        toast(`「${email.address}」已彻底删除`, "success");
+        toast.success(`「${email.address}」已彻底删除`);
       }
       refreshAccounts();
       refreshEmails();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setActionLoading(false);
       setActionMode(null);
@@ -1588,16 +1632,16 @@ const EmailCard: React.FC<{
       exit={{ opacity: 0 }}
     >
       <Card
-        selected={selected}
+        data-selected={selected || undefined}
         onClick={onClick}
-        className={`p-3 ${isInactive ? "opacity-60" : ""}`}
+        className={`block py-0 cursor-pointer hover:border-gh-text-muted data-[selected]:border-gh-accent data-[selected]:bg-gh-accent/5 p-3 ${isInactive ? "opacity-60" : ""}`}
       >
         <div className="flex items-start gap-2">
           {onToggleBulkSelect ? (
             <div className="shrink-0 pt-1" onClick={(e) => e.stopPropagation()}>
               <Checkbox
                 checked={!!selectedForBulk}
-                onChange={() => onToggleBulkSelect()}
+                onCheckedChange={() => onToggleBulkSelect()}
                 title="选择此邮箱用于批量操作"
                 className="gap-0"
               />
@@ -1712,7 +1756,7 @@ const EmailCard: React.FC<{
         {email.tags && email.tags.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-2">
             {email.tags.map((t) => (
-              <Badge key={t.id} color={t.color}>
+              <Badge variant="outline" key={t.id} style={tint(t.color)}>
                 {t.name}
               </Badge>
             ))}
@@ -1849,39 +1893,39 @@ const EmailCard: React.FC<{
       </Card>
 
       {/* 启用确认 */}
-      <ConfirmModal
+      <ConfirmDialog
         open={actionMode === "activate"}
         title="启用邮箱"
-        message={`确定启用邮箱「${email.address}」吗？将恢复为活跃状态。`}
+        description={`确定启用邮箱「${email.address}」吗？将恢复为活跃状态。`}
         confirmLabel="启用"
-        danger={false}
-        loading={actionLoading}
         onConfirm={handleActivate}
-        onCancel={() => setActionMode(null)}
+        onOpenChange={(open) => {
+          if (!open) setActionMode(null);
+        }}
       />
 
       {/* 停用确认 */}
-      <ConfirmModal
+      <ConfirmDialog
         open={actionMode === "deactivate"}
         title="停用邮箱"
-        message={`确定停用邮箱「${email.address}」吗？\n\n数据将保留在数据库中，可随时重新启用。关联别名、绑定等不会丢失。`}
+        description={`确定停用邮箱「${email.address}」吗？\n\n数据将保留在数据库中，可随时重新启用。关联别名、绑定等不会丢失。`}
         confirmLabel="停用"
-        danger={true}
-        loading={actionLoading}
         onConfirm={handleDeactivate}
-        onCancel={() => setActionMode(null)}
+        onOpenChange={(open) => {
+          if (!open) setActionMode(null);
+        }}
       />
 
       {/* 删除确认 — 强调不可逆 */}
-      <ConfirmModal
+      <ConfirmDialog
         open={actionMode === "delete"}
         title="彻底删除邮箱"
-        message={`确定要彻底删除「${email.address}」吗？\n\n警告：此操作不可撤销！将强制删除以下所有关联数据：\n邮箱账户及所有别名\n平台绑定记录\n邮箱池条目\n验证码读取记录\n刷新日志\n标签关联`}
+        description={`确定要彻底删除「${email.address}」吗？\n\n警告：此操作不可撤销！将强制删除以下所有关联数据：\n邮箱账户及所有别名\n平台绑定记录\n邮箱池条目\n验证码读取记录\n刷新日志\n标签关联`}
         confirmLabel="彻底删除"
-        danger={true}
-        loading={actionLoading}
         onConfirm={handleDelete}
-        onCancel={() => setActionMode(null)}
+        onOpenChange={(open) => {
+          if (!open) setActionMode(null);
+        }}
       />
     </motion.div>
   );
@@ -2003,7 +2047,7 @@ function mapLinkItems(matches: VerificationMatch[]): VerificationLinkItem[] {
 // ========== 右侧：邮件详情 ==========
 const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
   const { accounts } = useApp();
-  const { toast } = useToast();
+
   const [messages, setMessages] = React.useState<DetailMessage[]>([]);
   const [messageTotal, setMessageTotal] = React.useState(0);
   const [codes, setCodes] = React.useState<VerificationCodeItem[]>([]);
@@ -2027,8 +2071,8 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
   const handleCopyAlias = (address: string): void => {
     void copyText(
       address,
-      () => toast("已复制别名邮箱", "success"),
-      () => toast("复制失败，请手动复制", "error"),
+      () => toast.success("已复制别名邮箱"),
+      () => toast.error("复制失败，请手动复制"),
     );
   };
 
@@ -2077,7 +2121,7 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
       } catch (err: any) {
         if (activeLoadIdRef.current !== emailId) return;
         console.error(err);
-        toast(err?.message || "加载失败", "error");
+        toast.error(err?.message || "加载失败");
       } finally {
         if (activeLoadIdRef.current === emailId) {
           setLoading(false);
@@ -2085,7 +2129,7 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
         }
       }
     },
-    [email, toast, hasIMAP],
+    [email, hasIMAP],
   );
 
   const loadMoreMessages = React.useCallback(async () => {
@@ -2102,13 +2146,13 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
       setMessageTotal(page.total);
     } catch (err: any) {
       if (activeLoadIdRef.current !== emailId) return;
-      toast(err?.message || "加载更多邮件失败", "error");
+      toast.error(err?.message || "加载更多邮件失败");
     } finally {
       if (activeLoadIdRef.current === emailId) {
         setLoadingMore(false);
       }
     }
-  }, [email, hasIMAP, loadingMore, messages.length, toast]);
+  }, [email, hasIMAP, loadingMore, messages.length]);
 
   // 手动触发 IMAP 拉取
   const handleFetchEmails = async () => {
@@ -2123,19 +2167,19 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
       if (activeLoadIdRef.current !== emailId) return;
       const error = res.error || "";
       if (error) {
-        toast(`拉取失败: ${error}`, "error");
+        toast.error(`拉取失败: ${error}`);
         setFetchResult(`失败: ${error}`);
       } else if (res.messages_stored === 0) {
         setFetchResult("已是最新");
       } else {
-        toast(`拉取完成: ${res.messages_stored} 封新邮件, ${res.codes_found} 个验证码`, "success");
+        toast.success(`拉取完成: ${res.messages_stored} 封新邮件, ${res.codes_found} 个验证码`);
         setFetchResult(`${res.messages_stored} 封新邮件, ${res.codes_found} 个验证码`);
         // Reload data without spinner to merge new messages into display
         setTimeout(() => loadData(false), 300);
       }
     } catch (err: any) {
       if (activeLoadIdRef.current !== emailId) return;
-      toast(`网络错误: ${err.message}`, "error");
+      toast.error(`网络错误: ${err.message}`);
       setFetchResult(`失败: ${err.message}`);
     } finally {
       if (activeLoadIdRef.current === emailId) {
@@ -2224,15 +2268,16 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
                 {email.label || email.address}
               </h2>
               <Badge
-                color={
+                variant="outline"
+                style={tint(
                   email.kind === "primary"
                     ? "#58a6ff"
                     : email.kind === "alias"
                       ? "#a371f7"
                       : email.kind === "temp"
                         ? "#f0883e"
-                        : "#6e7681"
-                }
+                        : "#6e7681",
+                )}
               >
                 {email.kind === "primary"
                   ? "主邮箱"
@@ -2243,15 +2288,19 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
                       : "自定义"}
               </Badge>
               {email.status === "active" ? (
-                <Badge color="#3fb950">活跃</Badge>
+                <Badge variant="outline" style={tint("#3fb950")}>
+                  活跃
+                </Badge>
               ) : (
-                <Badge color="#6e7681">{email.status}</Badge>
+                <Badge variant="outline" style={tint("#6e7681")}>
+                  {email.status}
+                </Badge>
               )}
             </div>
             <div className="text-sm text-gh-text-muted font-mono mt-0.5">{email.address}</div>
             {email.group && (
               <div className="flex items-center gap-1 mt-1 text-xs text-gh-text-secondary">
-                <div className="w-2 h-2 rounded-sm" style={{ background: email.group.color }} />
+                <div className="w-2 h-2 rounded-xs" style={{ background: email.group.color }} />
                 {email.group.name}
               </div>
             )}
@@ -2303,7 +2352,7 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
       </motion.div>
 
       {/* Tabs */}
-      <div className="sticky top-0 z-10 flex items-center gap-1 px-6 border-b border-gh-border bg-gh-canvas-subtle/40 backdrop-blur-sm">
+      <div className="sticky top-0 z-10 flex items-center gap-1 px-6 border-b border-gh-border bg-gh-canvas-subtle/40 backdrop-blur-xs">
         {[
           { k: "messages", label: "邮件", icon: IconMail, count: messages.length },
           { k: "verify", label: "验证码/链接", icon: IconKey, count: codes.length + links.length },
@@ -2336,7 +2385,7 @@ const EmailDetail: React.FC<{ email: UsableEmail | null }> = ({ email }) => {
               else loadData();
             }}
             disabled={loading || fetching}
-            className="px-2 py-1 rounded text-xs text-gh-accent bg-gh-accent/10 border border-gh-accent/20 hover:bg-gh-accent/20 transition-colors disabled:opacity-50 flex items-center gap-1"
+            className="px-2 py-1 rounded-sm text-xs text-gh-accent bg-gh-accent/10 border border-gh-accent/20 hover:bg-gh-accent/20 transition-colors disabled:opacity-50 flex items-center gap-1"
             title={hasIMAP ? "从 IMAP 拉取最新邮件并存入数据库" : "刷新视图"}
           >
             {loading || fetching ? (
@@ -2436,7 +2485,6 @@ const MessagesTab: React.FC<{
   loadingMore: boolean;
   onLoadMore?: () => void;
 }> = ({ messages, total, loadingMore, onLoadMore }) => {
-  const { toast } = useToast();
   const [expandedId, setExpandedId] = React.useState<string | number | null>(null);
   const [darkMode, setDarkMode] = React.useState(true);
   if (messages.length === 0) {
@@ -2475,7 +2523,7 @@ const MessagesTab: React.FC<{
           )}
           <button
             onClick={() => setDarkMode(!darkMode)}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm text-xs transition-colors ${
               darkMode
                 ? "bg-gh-accent/10 text-gh-accent border border-gh-accent/20"
                 : "bg-gh-canvas-inset text-gh-text-muted border border-gh-border hover:text-gh-text"
@@ -2525,7 +2573,7 @@ const MessagesTab: React.FC<{
               onClick={() => setExpandedId(isExpanded ? null : m.id)}
               className={`rounded-lg border transition-all cursor-pointer ${
                 isExpanded
-                  ? "border-gh-accent/40 bg-gh-canvas shadow-sm"
+                  ? "border-gh-accent/40 bg-gh-canvas shadow-xs"
                   : "border-gh-border/60 bg-gh-canvas-subtle hover:border-gh-text-muted hover:bg-gh-canvas"
               }`}
             >
@@ -2547,7 +2595,7 @@ const MessagesTab: React.FC<{
                     {m.folder === "junk" && (
                       <span
                         title="该邮件来自垃圾邮件箱"
-                        className="inline-flex shrink-0 items-center rounded px-1 py-px text-[10px] font-medium bg-[#d29922]/15 text-[#d29922]"
+                        className="inline-flex shrink-0 items-center rounded-sm px-1 py-px text-[10px] font-medium bg-[#d29922]/15 text-[#d29922]"
                       >
                         垃圾邮件
                       </span>
@@ -2561,11 +2609,11 @@ const MessagesTab: React.FC<{
                           event.stopPropagation();
                           void copyText(
                             m.verification_code || "",
-                            () => toast("验证码已复制", "success"),
-                            () => toast("验证码复制失败，请手动复制", "error"),
+                            () => toast.success("验证码已复制"),
+                            () => toast.error("验证码复制失败，请手动复制"),
                           );
                         }}
-                        className="inline-flex items-center gap-1 rounded-md border border-gh-accent/30 bg-gh-accent/10 px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-gh-accent transition-colors hover:border-gh-accent hover:bg-gh-accent/20 focus:outline-none focus:ring-2 focus:ring-gh-accent/50 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 rounded-md border border-gh-accent/30 bg-gh-accent/10 px-2 py-0.5 font-mono text-xs font-semibold tracking-wider text-gh-accent transition-colors hover:border-gh-accent hover:bg-gh-accent/20 focus:outline-hidden focus:ring-2 focus:ring-gh-accent/50 cursor-pointer shrink-0"
                       >
                         {m.verification_code}
                         <IconCopy size={11} aria-hidden="true" />
@@ -2581,7 +2629,7 @@ const MessagesTab: React.FC<{
                     <div className="mt-0.5 flex items-center gap-1.5 text-xs text-gh-text-secondary">
                       {m.recipient_kind && (
                         <span
-                          className={`inline-flex shrink-0 items-center rounded px-1 py-px text-[10px] font-medium ${
+                          className={`inline-flex shrink-0 items-center rounded-sm px-1 py-px text-[10px] font-medium ${
                             m.recipient_kind === "alias"
                               ? "bg-[#a371f7]/15 text-[#a371f7]"
                               : m.recipient_kind === "primary"
@@ -2647,7 +2695,7 @@ const MessagesTab: React.FC<{
                               </span>
                               {m.recipient_kind && (
                                 <span
-                                  className={`inline-flex shrink-0 items-center rounded px-1 py-px text-[10px] font-medium ${
+                                  className={`inline-flex shrink-0 items-center rounded-sm px-1 py-px text-[10px] font-medium ${
                                     m.recipient_kind === "alias"
                                       ? "bg-[#a371f7]/15 text-[#a371f7]"
                                       : m.recipient_kind === "primary"
@@ -2698,7 +2746,8 @@ const MessagesTab: React.FC<{
         })}
         {onLoadMore && messages.length < total && (
           <div className="flex justify-center pt-3">
-            <Button variant="ghost" size="sm" onClick={onLoadMore} loading={loadingMore}>
+            <Button disabled={loadingMore} variant="ghost" size="sm" onClick={onLoadMore}>
+              {loadingMore && <Spin size="sm" />}
               加载更多邮件 ({total - messages.length})
             </Button>
           </div>
@@ -2739,7 +2788,6 @@ function getPoolEmailIdSet(response: any): Set<number> {
 }
 
 const VerifyTab: React.FC<{ codes: any[]; links: any[] }> = ({ codes, links }) => {
-  const { toast } = useToast();
   if (codes.length === 0 && links.length === 0) {
     return <div className="text-center py-12 text-gh-text-secondary text-sm">暂无验证码或链接</div>;
   }
@@ -2756,9 +2804,8 @@ const VerifyTab: React.FC<{ codes: any[]; links: any[] }> = ({ codes, links }) =
                 key={c.message_id}
                 onClick={async () => {
                   const copied = await copyToClipboard(c.code);
-                  toast(
+                  toast[copied ? "success" : "error"](
                     copied ? "验证码已复制" : "验证码复制失败，请手动复制",
-                    copied ? "success" : "error",
                   );
                 }}
                 className="px-3 py-2.5 rounded-lg border border-gh-border bg-gh-canvas-subtle hover:border-gh-accent hover:bg-gh-accent/5 transition-colors text-left"
@@ -2803,7 +2850,7 @@ const BindingsTab: React.FC<{
   onChanged?: () => void;
 }> = ({ bindings, emailId, onChanged }) => {
   const { platforms, refreshEmails } = useApp();
-  const { toast } = useToast();
+
   const [showBind, setShowBind] = useState(false);
   const [selPlatform, setSelPlatform] = useState<number | "">("");
   const [analyzing, setAnalyzing] = useState(false);
@@ -2819,19 +2866,18 @@ const BindingsTab: React.FC<{
     try {
       const results = await api.analyzeEmailPlatforms(emailId);
       if (results.length === 0) {
-        toast("未发现可绑定的平台（仅识别已配置识别规则的平台）", "info");
+        toast.info("未发现可绑定的平台（仅识别已配置识别规则的平台）");
         setAnalyzeResult("未发现可绑定平台（请在「平台 → 智能识别」里配置规则）");
         return;
       }
       const bound = results.filter((r) => r.bindings_created > 0);
-      toast(
+      toast[bound.length > 0 ? "success" : "info"](
         bound.length > 0 ? `已自动绑定 ${bound.length} 个平台` : "平台均已绑定过",
-        bound.length > 0 ? "success" : "info",
       );
       setAnalyzeResult(results.map((r) => `${r.platform}（${r.message_count} 封邮件）`).join("、"));
       onChanged?.();
     } catch (err: unknown) {
-      toast(err instanceof Error ? err.message : "分析邮件失败", "error");
+      toast.error(err instanceof Error ? err.message : "分析邮件失败");
     } finally {
       setAnalyzing(false);
     }
@@ -2841,13 +2887,13 @@ const BindingsTab: React.FC<{
     if (typeof selPlatform !== "number") return;
     try {
       await api.createBinding(emailId, selPlatform);
-      toast("已绑定平台", "success");
+      toast.success("已绑定平台");
       setShowBind(false);
       setSelPlatform("");
       refreshEmails();
       onChanged?.();
     } catch (err: unknown) {
-      toast(err instanceof Error ? err.message : "平台绑定失败", "error");
+      toast.error(err instanceof Error ? err.message : "平台绑定失败");
     }
   };
 
@@ -2865,15 +2911,16 @@ const BindingsTab: React.FC<{
         <h4 className="text-sm font-semibold text-gh-text">平台绑定</h4>
         <div className="flex items-center gap-2">
           <Button
+            disabled={analyzing}
             size="sm"
-            variant="secondary"
-            loading={analyzing}
+            variant="outline"
             onClick={() => void handleAnalyze()}
             title="按已配置的识别规则分析该邮箱的历史邮件，自动创建并绑定命中的平台"
           >
+            {analyzing && <Spin size="sm" />}
             <IconSearch size={12} /> 分析邮件并绑定
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setShowBind(true)}>
+          <Button size="sm" variant="outline" onClick={() => setShowBind(true)}>
             <IconPlus size={12} /> 绑定平台
           </Button>
         </div>
@@ -2908,7 +2955,7 @@ const BindingsTab: React.FC<{
                   <div className="text-xs text-gh-text-secondary truncate">{b.notes}</div>
                 )}
               </div>
-              <Badge color={statusColors[b.status]}>
+              <Badge variant="outline" style={tint(statusColors[b.status])}>
                 {b.status === "active"
                   ? "活跃"
                   : b.status === "pending_verification"
@@ -2920,46 +2967,57 @@ const BindingsTab: React.FC<{
         </div>
       )}
 
-      <Modal
+      <Dialog
         open={showBind}
-        onClose={() => setShowBind(false)}
-        title="绑定平台"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setShowBind(false)}>
-              取消
-            </Button>
-            <Button variant="primary" onClick={handleBind} disabled={!selPlatform}>
-              绑定
-            </Button>
-          </>
-        }
+        onOpenChange={(open) => {
+          if (!open) setShowBind(false);
+        }}
       >
-        <div className="space-y-3">
-          <div>
-            <Select
-              label="选择平台"
-              value={selPlatform}
-              onChange={(value) => setSelPlatform(value ? Number(value) : "")}
-              options={[
-                { value: "", label: "请选择..." },
-                ...platforms.map((platform) => ({ value: platform.id, label: platform.name })),
-              ]}
-            />
-            {selectedPlatform && (
-              <div className="mt-2 flex items-center gap-2 rounded-lg border border-gh-border bg-gh-canvas-subtle px-3 py-2">
-                <PlatformLogo name={selectedPlatform.name} size="sm" />
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-gh-text truncate">
-                    {selectedPlatform.name}
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>绑定平台</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <OptionSelect
+                label="选择平台"
+                value={selPlatform}
+                onChange={(value) => setSelPlatform(value ? Number(value) : "")}
+                options={[
+                  { value: "", label: "请选择..." },
+                  ...platforms.map((platform) => ({ value: platform.id, label: platform.name })),
+                ]}
+              />
+              {selectedPlatform && (
+                <div className="mt-2 flex items-center gap-2 rounded-lg border border-gh-border bg-gh-canvas-subtle px-3 py-2">
+                  <PlatformLogo name={selectedPlatform.name} size="sm" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-gh-text truncate">
+                      {selectedPlatform.name}
+                    </div>
+                    <div className="text-xs text-gh-text-secondary">将绑定到该平台</div>
                   </div>
-                  <div className="text-xs text-gh-text-secondary">将绑定到该平台</div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      </Modal>
+          <DialogFooter>
+            {
+              <>
+                <Button variant="ghost" onClick={() => setShowBind(false)}>
+                  取消
+                </Button>
+                <Button variant="default" onClick={handleBind} disabled={!selPlatform}>
+                  绑定
+                </Button>
+              </>
+            }
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -2972,7 +3030,7 @@ const AddEmailModal: React.FC<{
   onPoolChanged?: () => void | Promise<void>;
 }> = ({ open, onClose, defaultGroupId, onPoolChanged }) => {
   const { refreshAccounts, refreshEmails, groups } = useApp();
-  const { toast } = useToast();
+
   const [groupId, setGroupId] = useState<number | "">("");
   const [provider, setProvider] = useState("outlook");
   const [gmailMethod, setGmailMethod] = useState<"oauth" | "app-password">("oauth");
@@ -3028,7 +3086,7 @@ const AddEmailModal: React.FC<{
       await pollImport(job.job_id);
       // 不清空表单，让用户可以查看结果后继续导入或关闭
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(false);
       setProgress(null);
@@ -3057,19 +3115,19 @@ const AddEmailModal: React.FC<{
                 refreshEmails(),
                 addToPool ? onPoolChanged?.() : Promise.resolve(),
               ]);
-              if (res.imported > 0) toast(`成功导入 ${res.imported} 个账户`, "success");
-              if (res.skipped > 0) toast(`跳过 ${res.skipped} 个重复账户`, "info");
-              if (res.failed > 0) toast(`${res.failed} 个账户导入失败`, "error");
+              if (res.imported > 0) toast.success(`成功导入 ${res.imported} 个账户`);
+              if (res.skipped > 0) toast.info(`跳过 ${res.skipped} 个重复账户`);
+              if (res.failed > 0) toast.error(`${res.failed} 个账户导入失败`);
             }
             resolve();
           } else if (snap.status === "error") {
-            toast(snap.error || "导入失败", "error");
+            toast.error(snap.error || "导入失败");
             resolve();
           } else {
             setTimeout(tick, 400);
           }
         } catch (err: any) {
-          toast(err.message, "error");
+          toast.error(err.message);
           resolve();
         }
       };
@@ -3097,242 +3155,262 @@ const AddEmailModal: React.FC<{
       : 0;
 
   return (
-    <Modal
+    <Dialog
       open={open}
-      onClose={handleClose}
-      title="凭证导入"
-      size="lg"
-      footer={
-        <>
-          <Button variant="ghost" onClick={handleClose}>
-            {hasResult ? "关闭" : "取消"}
-          </Button>
-          {!isGmailOAuth && (
-            <Button variant="primary" onClick={handleSave} loading={loading} disabled={loading}>
-              {loading ? "导入中…" : hasResult ? "继续导入" : "导入"}
-            </Button>
-          )}
-        </>
-      }
+      onOpenChange={(open) => {
+        if (!open) handleClose();
+      }}
     >
-      <div className="space-y-4">
-        {/* 导入结果摘要 */}
-        {hasResult && (
-          <div className="rounded-lg border border-gh-border bg-gh-canvas-inset overflow-hidden">
-            <div className="px-4 py-3 border-b border-gh-border bg-gh-canvas-subtle">
-              <span className="text-sm font-semibold text-gh-text">导入结果</span>
-              <span className="text-xs text-gh-text-secondary ml-2">
-                共处理 {totalProcessed} 个账户
-              </span>
-            </div>
-            <div className="px-4 py-3">
-              <div className="grid grid-cols-3 gap-3 mb-3">
-                <div className="text-center p-2 rounded-md bg-gh-success/10 border border-gh-success/20">
-                  <div className="text-lg font-bold text-gh-success tabular-nums">
-                    {result.imported}
-                  </div>
-                  <div className="text-[11px] text-gh-text-secondary">成功导入</div>
-                </div>
-                <div className="text-center p-2 rounded-md bg-gh-warning/10 border border-gh-warning/20">
-                  <div className="text-lg font-bold text-gh-warning tabular-nums">
-                    {result.skipped}
-                  </div>
-                  <div className="text-[11px] text-gh-text-secondary">跳过（重复）</div>
-                </div>
-                <div className="text-center p-2 rounded-md bg-gh-danger/10 border border-gh-danger/20">
-                  <div className="text-lg font-bold text-gh-danger tabular-nums">
-                    {result.failed}
-                  </div>
-                  <div className="text-[11px] text-gh-text-secondary">失败</div>
-                </div>
-              </div>
-              {/* 错误详情 */}
-              {(result.errors?.length ?? 0) > 0 && (
-                <details className="mt-2">
-                  <summary className="text-xs text-gh-text-muted cursor-pointer hover:text-gh-text">
-                    查看 {result.errors.length} 条错误详情（含{" "}
-                    {result.errors_total ?? result.errors.length} 条）
-                  </summary>
-                  <div className="mt-2 max-h-40 overflow-y-auto space-y-1">
-                    {result.errors.map((err, i) => (
-                      <div
-                        key={i}
-                        className="text-xs font-mono px-2 py-1 rounded bg-gh-danger/5 border border-gh-danger/10"
-                      >
-                        <span className="text-gh-text-secondary">#{err.line}</span>
-                        {err.email && <span className="text-gh-text-muted ml-2">{err.email}</span>}
-                        <span className="text-gh-danger ml-2">{err.error}</span>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
-              {result.errors_total > (result.errors?.length ?? 0) && (
-                <p className="text-xs text-gh-text-secondary mt-1">
-                  仅显示前 {result.errors.length} 条，共 {result.errors_total} 条错误
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* 导入进度 (异步 job, 实时可见, 避免"卡在导入中"的焦虑) */}
-        {loading && !hasResult && (
-          <div className="rounded-lg border border-gh-border bg-gh-canvas-inset overflow-hidden">
-            <div className="px-4 py-3 border-b border-gh-border bg-gh-canvas-subtle flex items-center justify-between">
-              <span className="text-sm font-semibold text-gh-text">
-                正在导入 {lineCount} 条凭证…
-              </span>
-              <span className="text-xs text-gh-text-secondary tabular-nums">已等待 {elapsed}s</span>
-            </div>
-            <div className="px-4 py-3 space-y-2">
-              <div className="flex justify-between text-xs text-gh-text-secondary tabular-nums">
-                <span>
-                  已处理 {progress?.processed ?? 0} / {progressTotal}
+      <DialogContent
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl"
+        aria-describedby={undefined}
+      >
+        <DialogHeader>
+          <DialogTitle>凭证导入</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          {/* 导入结果摘要 */}
+          {hasResult && (
+            <div className="rounded-lg border border-gh-border bg-gh-canvas-inset overflow-hidden">
+              <div className="px-4 py-3 border-b border-gh-border bg-gh-canvas-subtle">
+                <span className="text-sm font-semibold text-gh-text">导入结果</span>
+                <span className="text-xs text-gh-text-secondary ml-2">
+                  共处理 {totalProcessed} 个账户
                 </span>
-                <span>{progressPct}%</span>
               </div>
-              <div className="h-2 rounded-full bg-gh-border/40 overflow-hidden">
-                <div
-                  className="h-full bg-gh-accent transition-all duration-300"
-                  style={{ width: `${progressPct}%` }}
+              <div className="px-4 py-3">
+                <div className="grid grid-cols-3 gap-3 mb-3">
+                  <div className="text-center p-2 rounded-md bg-gh-success/10 border border-gh-success/20">
+                    <div className="text-lg font-bold text-gh-success tabular-nums">
+                      {result.imported}
+                    </div>
+                    <div className="text-[11px] text-gh-text-secondary">成功导入</div>
+                  </div>
+                  <div className="text-center p-2 rounded-md bg-gh-warning/10 border border-gh-warning/20">
+                    <div className="text-lg font-bold text-gh-warning tabular-nums">
+                      {result.skipped}
+                    </div>
+                    <div className="text-[11px] text-gh-text-secondary">跳过（重复）</div>
+                  </div>
+                  <div className="text-center p-2 rounded-md bg-gh-danger/10 border border-gh-danger/20">
+                    <div className="text-lg font-bold text-gh-danger tabular-nums">
+                      {result.failed}
+                    </div>
+                    <div className="text-[11px] text-gh-text-secondary">失败</div>
+                  </div>
+                </div>
+                {/* 错误详情 */}
+                {(result.errors?.length ?? 0) > 0 && (
+                  <details className="mt-2">
+                    <summary className="text-xs text-gh-text-muted cursor-pointer hover:text-gh-text">
+                      查看 {result.errors.length} 条错误详情（含{" "}
+                      {result.errors_total ?? result.errors.length} 条）
+                    </summary>
+                    <div className="mt-2 max-h-40 overflow-y-auto space-y-1">
+                      {result.errors.map((err, i) => (
+                        <div
+                          key={i}
+                          className="text-xs font-mono px-2 py-1 rounded-sm bg-gh-danger/5 border border-gh-danger/10"
+                        >
+                          <span className="text-gh-text-secondary">#{err.line}</span>
+                          {err.email && (
+                            <span className="text-gh-text-muted ml-2">{err.email}</span>
+                          )}
+                          <span className="text-gh-danger ml-2">{err.error}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                {result.errors_total > (result.errors?.length ?? 0) && (
+                  <p className="text-xs text-gh-text-secondary mt-1">
+                    仅显示前 {result.errors.length} 条，共 {result.errors_total} 条错误
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 导入进度 (异步 job, 实时可见, 避免"卡在导入中"的焦虑) */}
+          {loading && !hasResult && (
+            <div className="rounded-lg border border-gh-border bg-gh-canvas-inset overflow-hidden">
+              <div className="px-4 py-3 border-b border-gh-border bg-gh-canvas-subtle flex items-center justify-between">
+                <span className="text-sm font-semibold text-gh-text">
+                  正在导入 {lineCount} 条凭证…
+                </span>
+                <span className="text-xs text-gh-text-secondary tabular-nums">
+                  已等待 {elapsed}s
+                </span>
+              </div>
+              <div className="px-4 py-3 space-y-2">
+                <div className="flex justify-between text-xs text-gh-text-secondary tabular-nums">
+                  <span>
+                    已处理 {progress?.processed ?? 0} / {progressTotal}
+                  </span>
+                  <span>{progressPct}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-gh-border/40 overflow-hidden">
+                  <div
+                    className="h-full bg-gh-accent transition-all duration-300"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <div className="text-xs text-gh-text-secondary tabular-nums">
+                  成功 {progress?.imported ?? 0} · 跳过 {progress?.skipped ?? 0} · 失败{" "}
+                  {progress?.failed ?? 0}
+                </div>
+                <p className="text-[11px] text-gh-text-muted leading-relaxed">
+                  导入在后台逐条写入：进度条持续前进说明一切正常；关闭弹窗不会中断导入。
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* 分组 */}
+          <OptionSelect
+            label="分组"
+            value={groupId}
+            onChange={(value) => setGroupId(value ? Number(value) : "")}
+            options={[
+              { value: "", label: "无分组" },
+              ...groups.map((group) => ({ value: group.id, label: group.name })),
+            ]}
+          />
+
+          {/* 服务商 */}
+          <OptionSelect
+            label="服务商"
+            value={provider}
+            onChange={(value) => {
+              setProvider(value);
+              setResult(null);
+            }}
+            options={[
+              { value: "outlook", label: "Microsoft Outlook" },
+              { value: "gmail", label: "Google Gmail" },
+              { value: "auto", label: "自动识别" },
+              { value: "yahoo", label: "Yahoo" },
+              { value: "qq", label: "QQ 邮箱" },
+              { value: "163", label: "163 邮箱" },
+              { value: "126", label: "126 邮箱" },
+              { value: "aliyun", label: "阿里邮箱" },
+              { value: "custom", label: "自定义 IMAP" },
+            ]}
+          />
+
+          {isGmail && (
+            <>
+              <OptionSelect
+                label="Gmail 接入方式"
+                value={gmailMethod}
+                onChange={(value) => setGmailMethod(value as "oauth" | "app-password")}
+                options={[
+                  { value: "oauth", label: "Google 一键授权（OAuth）" },
+                  { value: "app-password", label: "应用专用密码（IMAP，免 OAuth 配置）" },
+                ]}
+              />
+              {gmailMethod === "app-password" && (
+                <div className="rounded-md bg-gh-canvas-inset border border-gh-border px-3 py-2.5 text-xs text-gh-text-secondary leading-relaxed space-y-1.5">
+                  <p>
+                    应用专用密码（16 位）走 IMAP 直连，不需要配置 Google Cloud OAuth； 只要不在
+                    Google 后台撤销，凭证不会像 OAuth Token 那样自动过期。
+                  </p>
+                  <p>
+                    生成位置：Google 账号 → 安全 → 两步验证 → 应用专用密码（需先开启两步验证）。
+                    密码显示形如 <code className="font-mono text-gh-text">abcd efgh ijkl mnop</code>
+                    ，粘贴时无需手动去空格，系统会自动兼容。
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+
+          {isGmailOAuth && (
+            <GoogleOAuthCreatePath
+              groupId={groupId || null}
+              onChanged={async () => {
+                await Promise.all([refreshAccounts(), refreshEmails()]);
+              }}
+            />
+          )}
+
+          {isCustom && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="IMAP 主机">
+                <Input
+                  value={customImapHost}
+                  onChange={(e) => setCustomImapHost(e.target.value)}
+                  placeholder="imap.example.com"
                 />
-              </div>
-              <div className="text-xs text-gh-text-secondary tabular-nums">
-                成功 {progress?.imported ?? 0} · 跳过 {progress?.skipped ?? 0} · 失败{" "}
-                {progress?.failed ?? 0}
-              </div>
-              <p className="text-[11px] text-gh-text-muted leading-relaxed">
-                导入在后台逐条写入：进度条持续前进说明一切正常；关闭弹窗不会中断导入。
+              </Field>
+              <Field label="IMAP 端口">
+                <Input
+                  type="number"
+                  value={customImapPort}
+                  onChange={(e) => setCustomImapPort(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
+
+          {/* 凭证输入 */}
+          {!isGmailOAuth && (
+            <div>
+              <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
+                凭证信息（每行一个账户）
+              </label>
+              <textarea
+                value={credentialText}
+                onChange={(e) => setCredentialText(e.target.value)}
+                className="w-full min-h-40 bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text font-mono focus:outline-hidden focus:border-gh-accent"
+                placeholder={
+                  isOutlook
+                    ? "邮箱----密码----client_id----refresh_token"
+                    : isGmail
+                      ? "邮箱----16位应用专用密码（如 abcd efgh ijkl mnop）"
+                      : "邮箱----IMAP授权码/应用密码"
+                }
+              />
+              <p className="text-xs text-gh-text-secondary mt-1.5">
+                {isOutlook
+                  ? "Outlook 格式：邮箱----密码----client_id----refresh_token"
+                  : isGmail
+                    ? "格式：邮箱----16位应用专用密码，每行一个；密码可带空格，系统自动兼容"
+                    : "格式：邮箱----IMAP授权码/应用密码"}
               </p>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* 分组 */}
-        <Select
-          label="分组"
-          value={groupId}
-          onChange={(value) => setGroupId(value ? Number(value) : "")}
-          options={[
-            { value: "", label: "无分组" },
-            ...groups.map((group) => ({ value: group.id, label: group.name })),
-          ]}
-        />
-
-        {/* 服务商 */}
-        <Select
-          label="服务商"
-          value={provider}
-          onChange={(value) => {
-            setProvider(value);
-            setResult(null);
-          }}
-          options={[
-            { value: "outlook", label: "Microsoft Outlook" },
-            { value: "gmail", label: "Google Gmail" },
-            { value: "auto", label: "自动识别" },
-            { value: "yahoo", label: "Yahoo" },
-            { value: "qq", label: "QQ 邮箱" },
-            { value: "163", label: "163 邮箱" },
-            { value: "126", label: "126 邮箱" },
-            { value: "aliyun", label: "阿里邮箱" },
-            { value: "custom", label: "自定义 IMAP" },
-          ]}
-        />
-
-        {isGmail && (
-          <>
-            <Select
-              label="Gmail 接入方式"
-              value={gmailMethod}
-              onChange={(value) => setGmailMethod(value as "oauth" | "app-password")}
-              options={[
-                { value: "oauth", label: "Google 一键授权（OAuth）" },
-                { value: "app-password", label: "应用专用密码（IMAP，免 OAuth 配置）" },
-              ]}
-            />
-            {gmailMethod === "app-password" && (
-              <div className="rounded-md bg-gh-canvas-inset border border-gh-border px-3 py-2.5 text-xs text-gh-text-secondary leading-relaxed space-y-1.5">
-                <p>
-                  应用专用密码（16 位）走 IMAP 直连，不需要配置 Google Cloud OAuth； 只要不在 Google
-                  后台撤销，凭证不会像 OAuth Token 那样自动过期。
-                </p>
-                <p>
-                  生成位置：Google 账号 → 安全 → 两步验证 → 应用专用密码（需先开启两步验证）。
-                  密码显示形如 <code className="font-mono text-gh-text">abcd efgh ijkl mnop</code>
-                  ，粘贴时无需手动去空格，系统会自动兼容。
-                </p>
-              </div>
-            )}
-          </>
-        )}
-
-        {isGmailOAuth && (
-          <GoogleOAuthCreatePath
-            groupId={groupId || null}
-            onChanged={async () => {
-              await Promise.all([refreshAccounts(), refreshEmails()]);
-            }}
-          />
-        )}
-
-        {isCustom && (
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="IMAP 主机"
-              value={customImapHost}
-              onChange={(e) => setCustomImapHost(e.target.value)}
-              placeholder="imap.example.com"
-            />
-            <Input
-              label="IMAP 端口"
-              type="number"
-              value={customImapPort}
-              onChange={(e) => setCustomImapPort(e.target.value)}
-            />
-          </div>
-        )}
-
-        {/* 凭证输入 */}
-        {!isGmailOAuth && (
-          <div>
-            <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
-              凭证信息（每行一个账户）
-            </label>
-            <textarea
-              value={credentialText}
-              onChange={(e) => setCredentialText(e.target.value)}
-              className="w-full min-h-40 bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text font-mono focus:outline-none focus:border-gh-accent"
-              placeholder={
-                isOutlook
-                  ? "邮箱----密码----client_id----refresh_token"
-                  : isGmail
-                    ? "邮箱----16位应用专用密码（如 abcd efgh ijkl mnop）"
-                    : "邮箱----IMAP授权码/应用密码"
-              }
-            />
-            <p className="text-xs text-gh-text-secondary mt-1.5">
-              {isOutlook
-                ? "Outlook 格式：邮箱----密码----client_id----refresh_token"
-                : isGmail
-                  ? "格式：邮箱----16位应用专用密码，每行一个；密码可带空格，系统自动兼容"
-                  : "格式：邮箱----IMAP授权码/应用密码"}
-            </p>
-          </div>
-        )}
-
-        {/* 导入到邮箱池 */}
-        {!isGmailOAuth && (
-          <Checkbox
-            label="导入到邮箱池"
-            checked={addToPool}
-            onChange={setAddToPool}
-            labelClassName="text-sm text-gh-text-secondary"
-          />
-        )}
-      </div>
-    </Modal>
+          {/* 导入到邮箱池 */}
+          {!isGmailOAuth && (
+            <Field
+              orientation="horizontal"
+              label={<span className="text-sm text-gh-text-secondary">导入到邮箱池</span>}
+            >
+              <Checkbox
+                checked={addToPool}
+                onCheckedChange={(state) => setAddToPool(state === true)}
+              />
+            </Field>
+          )}
+        </div>
+        <DialogFooter>
+          {
+            <>
+              <Button variant="ghost" onClick={handleClose}>
+                {hasResult ? "关闭" : "取消"}
+              </Button>
+              {!isGmailOAuth && (
+                <Button variant="default" onClick={handleSave} disabled={loading || loading}>
+                  {loading && <Spin size="sm" />}
+                  {loading ? "导入中…" : hasResult ? "继续导入" : "导入"}
+                </Button>
+              )}
+            </>
+          }
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -3373,7 +3451,7 @@ const EmailSettingsModal: React.FC<{
     refreshAccounts,
     refreshEmails,
   } = useApp();
-  const { toast } = useToast();
+
   const email = emails.find((e) => e.id === emailId);
   const account = (accounts || []).find((a) => a.id === email?.email_account_id);
   const [activeTab, setActiveTab] = useState<"info" | "credentials">("info");
@@ -3492,7 +3570,7 @@ const EmailSettingsModal: React.FC<{
     if (!email) return;
     const normalizedAddress = primaryAddress.trim().toLowerCase();
     if (email.kind === "primary" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedAddress)) {
-      toast("请输入有效的邮箱地址", "error");
+      toast.error("请输入有效的邮箱地址");
       return;
     }
     setLoading(true);
@@ -3522,12 +3600,12 @@ const EmailSettingsModal: React.FC<{
         await onPoolChanged?.();
         setInitialInPool(false);
       }
-      toast("已保存", "success");
+      toast.success("已保存");
       refreshAccounts();
       refreshEmails();
       onClose();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
@@ -3536,17 +3614,17 @@ const EmailSettingsModal: React.FC<{
   const handleAddAlias = async () => {
     if (!email || !newAlias) return;
     if (!email.email_account_id) {
-      toast("该邮箱没有关联的账户", "error");
+      toast.error("该邮箱没有关联的账户");
       return;
     }
     try {
       await addAlias(email.email_account_id, newAlias);
-      toast("别名已添加", "success");
+      toast.success("别名已添加");
       setNewAlias("");
       refreshAccounts();
       refreshEmails();
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     }
   };
 
@@ -3561,9 +3639,9 @@ const EmailSettingsModal: React.FC<{
       );
       setTagIds((current: number[]) => (current.includes(tag.id) ? current : [...current, tag.id]));
       setNewTagName("");
-      toast("标签已创建", "success");
+      toast.success("标签已创建");
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setCreatingTag(false);
     }
@@ -3572,8 +3650,8 @@ const EmailSettingsModal: React.FC<{
   const handleCopyAlias = (address: string): void => {
     void copyText(
       address,
-      () => toast("已复制别名邮箱", "success"),
-      () => toast("复制失败，请手动复制", "error"),
+      () => toast.success("已复制别名邮箱"),
+      () => toast.error("复制失败，请手动复制"),
     );
   };
 
@@ -3583,10 +3661,10 @@ const EmailSettingsModal: React.FC<{
     try {
       await api.toggleEmailNotify(email.id, value);
       await refreshEmails();
-      toast(value ? "该邮箱的通知与转发已开启" : "该邮箱的通知与转发已暂停", "success");
+      toast.success(value ? "该邮箱的通知与转发已开启" : "该邮箱的通知与转发已暂停");
     } catch (err: any) {
       setNotifyEnabled(!value);
-      toast(err.message, "error");
+      toast.error(err.message);
     }
   };
 
@@ -3604,374 +3682,402 @@ const EmailSettingsModal: React.FC<{
   };
 
   return (
-    <Modal
+    <Dialog
       open={!!emailId}
-      onClose={onClose}
-      title="邮箱设置"
-      size="lg"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            取消
-          </Button>
-          <Button variant="primary" onClick={handleSave} loading={loading}>
-            保存
-          </Button>
-        </>
-      }
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      {email && (
-        <div className="space-y-4">
-          {/* Tab bar */}
-          <div className="flex border-b border-gh-border -mx-5 -mt-4 px-5">
-            <button
-              type="button"
-              onClick={() => setActiveTab("info")}
-              className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "info"
-                  ? "border-gh-accent text-gh-accent"
-                  : "border-transparent text-gh-text-muted hover:text-gh-text"
-              }`}
-            >
-              信息
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("credentials")}
-              className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "credentials"
-                  ? "border-gh-accent text-gh-accent"
-                  : "border-transparent text-gh-text-muted hover:text-gh-text"
-              }`}
-            >
-              凭证
-            </button>
-          </div>
+      <DialogContent
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl"
+        aria-describedby={undefined}
+      >
+        <DialogHeader>
+          <DialogTitle>邮箱设置</DialogTitle>
+        </DialogHeader>
+        {email && (
+          <div className="space-y-4">
+            {/* Tab bar */}
+            <div className="flex border-b border-gh-border -mx-5 -mt-4 px-5">
+              <button
+                type="button"
+                onClick={() => setActiveTab("info")}
+                className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === "info"
+                    ? "border-gh-accent text-gh-accent"
+                    : "border-transparent text-gh-text-muted hover:text-gh-text"
+                }`}
+              >
+                信息
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("credentials")}
+                className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === "credentials"
+                    ? "border-gh-accent text-gh-accent"
+                    : "border-transparent text-gh-text-muted hover:text-gh-text"
+                }`}
+              >
+                凭证
+              </button>
+            </div>
 
-          {activeTab === "info" && (
-            <>
-              {/* 账号时间信息: 首次导入 / 最近更新邮件 / 最近刷新凭证 / 最近刷新失败 */}
-              <div className="px-3 py-2.5 rounded-md bg-gh-canvas-inset border border-gh-border space-y-1.5">
-                <div className="text-xs font-medium text-gh-text-muted">账号时间信息</div>
-                <TimeInfoRow label="首次导入" value={settingsAccount?.created_at || ""} />
-                <TimeInfoRow label="最近更新邮件" value={settingsAccount?.last_fetch_at || ""} />
-                <TimeInfoRow label="最近刷新凭证" value={settingsAccount?.last_refresh_at || ""} />
-                <TimeInfoRow
-                  label="刷新凭证失败"
-                  value={settingsAccount?.refresh_failed_at || ""}
-                />
-              </div>
-
-              {email.kind === "primary" ? (
-                <div>
-                  <Input
-                    label="邮箱地址"
-                    type="email"
-                    value={primaryAddress}
-                    onChange={(event) => setPrimaryAddress(event.target.value)}
-                    placeholder="name@example.com"
+            {activeTab === "info" && (
+              <>
+                {/* 账号时间信息: 首次导入 / 最近更新邮件 / 最近刷新凭证 / 最近刷新失败 */}
+                <div className="px-3 py-2.5 rounded-md bg-gh-canvas-inset border border-gh-border space-y-1.5">
+                  <div className="text-xs font-medium text-gh-text-muted">账号时间信息</div>
+                  <TimeInfoRow label="首次导入" value={settingsAccount?.created_at || ""} />
+                  <TimeInfoRow label="最近更新邮件" value={settingsAccount?.last_fetch_at || ""} />
+                  <TimeInfoRow
+                    label="最近刷新凭证"
+                    value={settingsAccount?.last_refresh_at || ""}
                   />
-                  {primaryAddress.trim().toLowerCase() !== email.address.toLowerCase() && (
-                    <p className="mt-1.5 text-xs text-gh-warning">
-                      修改主地址后，旧 OAuth Token 将失效，需要重新授权。
-                    </p>
-                  )}
+                  <TimeInfoRow
+                    label="刷新凭证失败"
+                    value={settingsAccount?.refresh_failed_at || ""}
+                  />
                 </div>
-              ) : (
-                <div className="px-3 py-2 rounded-md bg-gh-canvas-inset border border-gh-border">
-                  <div className="text-xs text-gh-text-secondary">别名邮箱</div>
-                  <div className="text-sm font-mono text-gh-text">{email.address}</div>
-                </div>
-              )}
 
-              {/* 备注名称 */}
-              <Input
-                label="备注名称"
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="例如：主邮箱"
-              />
-
-              {/* 账号备注（多行） */}
-              <div>
-                <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
-                  账号备注
-                </label>
-                <textarea
-                  value={remark}
-                  onChange={(e) => setRemark(e.target.value)}
-                  placeholder="添加账号备注信息…"
-                  rows={3}
-                  className="w-full bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent resize-y"
-                />
-              </div>
-
-              {/* 分组 */}
-              <Select
-                label="分组"
-                value={groupId}
-                onChange={(v) => setGroupId(v ? Number(v) : "")}
-                options={[
-                  { value: "", label: "无分组" },
-                  ...groups.map((g) => ({ value: g.id, label: g.name })),
-                ]}
-              />
-
-              {/* 邮箱池 */}
-              {email.email_account_id ? (
-                <Checkbox
-                  label={inPool ? "已加入邮箱池" : "加入邮箱池"}
-                  checked={inPool}
-                  onChange={setInPool}
-                  disabled={!poolLoaded}
-                  title={poolLoaded ? undefined : "正在检测邮箱池状态…"}
-                />
-              ) : (
-                <div className="text-sm text-gh-text-secondary">无关联账户，不能加入邮箱池</div>
-              )}
-
-              {/* 浏览器通知 */}
-              <Checkbox
-                label="新邮件通知与转发"
-                checked={notifyEnabled}
-                onChange={(value: boolean) => void handleEmailNotifyToggle(value)}
-              />
-
-              {/* 别名邮箱 */}
-              <div className="pt-3 border-t border-gh-border">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-gh-text-muted">别名邮箱</label>
-                  {isOutlook && (
-                    <a
-                      href={OUTLOOK_ALIAS_MANAGE_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-gh-accent hover:underline"
-                    >
-                      <IconLink size={11} />
-                      设置别名邮箱
-                    </a>
-                  )}
-                </div>
-                {aliases.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {aliases.map((a) => (
-                      <button
-                        type="button"
-                        key={a.id}
-                        onClick={() => handleCopyAlias(a.address)}
-                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-gh-canvas-inset border border-gh-border text-xs text-gh-text-muted hover:text-gh-accent hover:border-gh-accent/40 transition-colors"
-                        title="点击复制别名邮箱"
-                      >
-                        <span className="text-gh-text-secondary">#</span>
-                        <span className="font-mono">{a.address}</span>
-                      </button>
-                    ))}
+                {email.kind === "primary" ? (
+                  <div>
+                    <Field label="邮箱地址">
+                      <Input
+                        type="email"
+                        value={primaryAddress}
+                        onChange={(event) => setPrimaryAddress(event.target.value)}
+                        placeholder="name@example.com"
+                      />
+                    </Field>
+                    {primaryAddress.trim().toLowerCase() !== email.address.toLowerCase() && (
+                      <p className="mt-1.5 text-xs text-gh-warning">
+                        修改主地址后，旧 OAuth Token 将失效，需要重新授权。
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="px-3 py-2 rounded-md bg-gh-canvas-inset border border-gh-border">
+                    <div className="text-xs text-gh-text-secondary">别名邮箱</div>
+                    <div className="text-sm font-mono text-gh-text">{email.address}</div>
                   </div>
                 )}
-                <div className="flex gap-2">
-                  <Input
-                    value={newAlias}
-                    onChange={(e) => setNewAlias(e.target.value)}
-                    placeholder="alias@domain.com"
-                    className="flex-1"
-                  />
-                  <Button variant="secondary" onClick={handleAddAlias} disabled={!newAlias}>
-                    <IconPlus size={12} /> 添加
-                  </Button>
-                </div>
-              </div>
 
-              {/* 标签 */}
-              <div>
-                <label className="text-xs font-medium text-gh-text-muted block mb-1.5">标签</label>
-                <div className="flex gap-2 mb-2">
+                {/* 备注名称 */}
+                <Field label="备注名称">
                   <Input
-                    value={newTagName}
-                    onChange={(e) => setNewTagName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleCreateTag();
-                      }
-                    }}
-                    placeholder="输入新标签名称"
-                    className="flex-1"
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                    placeholder="例如：主邮箱"
                   />
-                  <Button
-                    variant="secondary"
-                    onClick={handleCreateTag}
-                    loading={creatingTag}
-                    disabled={!newTagName.trim()}
+                </Field>
+
+                {/* 账号备注（多行） */}
+                <div>
+                  <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
+                    账号备注
+                  </label>
+                  <textarea
+                    value={remark}
+                    onChange={(e) => setRemark(e.target.value)}
+                    placeholder="添加账号备注信息…"
+                    rows={3}
+                    className="w-full bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent resize-y"
+                  />
+                </div>
+
+                {/* 分组 */}
+                <OptionSelect
+                  label="分组"
+                  value={groupId}
+                  onChange={(v) => setGroupId(v ? Number(v) : "")}
+                  options={[
+                    { value: "", label: "无分组" },
+                    ...groups.map((g) => ({ value: g.id, label: g.name })),
+                  ]}
+                />
+
+                {/* 邮箱池 */}
+                {email.email_account_id ? (
+                  <Field
+                    orientation="horizontal"
+                    title={poolLoaded ? undefined : "正在检测邮箱池状态…"}
+                    label={inPool ? "已加入邮箱池" : "加入邮箱池"}
                   >
-                    <IconPlus size={12} /> 新建
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {availableTags.length === 0 ? (
-                    <div className="text-xs text-gh-text-secondary">暂无标签，输入名称后新建。</div>
-                  ) : (
-                    availableTags.map((t) => {
-                      const active = tagIds.includes(t.id);
-                      return (
-                        <button
-                          key={t.id}
-                          onClick={() =>
-                            setTagIds(active ? tagIds.filter((x) => x !== t.id) : [...tagIds, t.id])
-                          }
-                          className={`px-2.5 py-1 text-xs font-medium rounded-full border transition-all ${
-                            active
-                              ? "border-transparent"
-                              : "border-gh-border text-gh-text-muted hover:border-gh-text-muted"
-                          }`}
-                          style={
-                            active
-                              ? {
-                                  background: t.color + "20",
-                                  borderColor: t.color + "50",
-                                  color: t.color,
-                                }
-                              : undefined
-                          }
-                        >
-                          {active && <IconCheck size={11} className="mr-1 inline-block" />}
-                          {t.name}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-
-          {activeTab === "credentials" && (
-            <>
-              {email.email_account_id ? (
-                <>
-                  {isGmail && (
-                    <GoogleOAuthControls
-                      accountId={email.email_account_id}
-                      email={email.address}
-                      onAuthorized={handleGoogleAuthorized}
+                    <Checkbox
+                      checked={inPool}
+                      onCheckedChange={(state) => setInPool(state === true)}
+                      disabled={!poolLoaded}
                     />
-                  )}
+                  </Field>
+                ) : (
+                  <div className="text-sm text-gh-text-secondary">无关联账户，不能加入邮箱池</div>
+                )}
 
-                  {/* 状态 */}
-                  <Select
-                    label="状态"
-                    value={credStatus}
-                    onChange={setCredStatus}
-                    options={[
-                      { value: "active", label: "正常" },
-                      { value: "inactive", label: "停用" },
-                    ]}
+                {/* 浏览器通知 */}
+                <Field orientation="horizontal" label="新邮件通知与转发">
+                  <Checkbox
+                    checked={notifyEnabled}
+                    onCheckedChange={(state) => void handleEmailNotifyToggle(state === true)}
                   />
+                </Field>
 
-                  {/* 凭证信息 */}
-                  <div className="pt-3 border-t border-gh-border">
-                    <label className="text-xs font-semibold text-gh-text-muted block mb-3">
-                      凭证信息
-                    </label>
-                    <div className="space-y-2">
-                      {/* 密码 - 带显隐切换 */}
-                      <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-gh-text-muted">
-                          {isOutlook ? "密码" : "IMAP 授权码 / 应用密码"}
-                        </label>
-                        <div className="relative">
-                          <input
-                            type={showPwd ? "text" : "password"}
-                            value={credPwd}
-                            onChange={(e) => setCredPwd(e.target.value)}
-                            placeholder={isOutlook ? "Outlook 密码" : "IMAP 授权码或应用密码"}
-                            className="w-full bg-gh-canvas-inset border border-gh-border rounded-md pl-3 pr-10 py-1.5 text-sm text-gh-text font-mono placeholder-gh-text-secondary focus:outline-none focus:border-gh-accent focus:ring-1 focus:ring-gh-accent/50 transition-colors"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPwd(!showPwd)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-gh-text-muted hover:text-gh-text transition-colors"
-                            title={showPwd ? "隐藏密码" : "显示密码"}
-                          >
-                            {showPwd ? (
-                              <svg
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                <line x1="1" y1="1" x2="23" y2="23" />
-                              </svg>
-                            ) : (
-                              <svg
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                      {isGmail && (
-                        <p className="text-[11px] text-gh-text-secondary leading-relaxed">
-                          Gmail 应用专用密码为 16 位（如 abcd efgh ijkl mnop），粘贴时可带空格，
-                          无需手动去空格；它不会像 OAuth Token 一样过期。
-                        </p>
-                      )}
-                      {isOutlook && (
-                        <>
-                          <Input
-                            label="Client ID"
-                            value={credCid}
-                            onChange={(e) => setCredCid(e.target.value)}
-                            placeholder="OAuth Client ID"
-                          />
-                          <div>
-                            <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
-                              Refresh Token（不填写则不更新）
-                            </label>
-                            {(settingsAccount?.has_refresh_token ||
-                              settingsAccount?.refresh_token) && (
-                              <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] text-gh-success">
-                                <IconCheck size={11} /> Refresh Token 已安全保存，页面不会回显
-                              </div>
-                            )}
-                            <textarea
-                              value={credRtk}
-                              onChange={(e) => setCredRtk(e.target.value)}
-                              placeholder="OAuth Refresh Token"
-                              rows={3}
-                              className="w-full bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text font-mono focus:outline-none focus:border-gh-accent"
-                            />
-                          </div>
-                        </>
-                      )}
-                    </div>
+                {/* 别名邮箱 */}
+                <div className="pt-3 border-t border-gh-border">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label className="text-xs font-medium text-gh-text-muted">别名邮箱</label>
+                    {isOutlook && (
+                      <a
+                        href={OUTLOOK_ALIAS_MANAGE_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-gh-accent hover:underline"
+                      >
+                        <IconLink size={11} />
+                        设置别名邮箱
+                      </a>
+                    )}
                   </div>
-                </>
-              ) : (
-                <div className="text-center py-8 text-gh-text-muted text-sm">
-                  该邮箱没有关联的账户，无法管理凭证
+                  {aliases.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {aliases.map((a) => (
+                        <button
+                          type="button"
+                          key={a.id}
+                          onClick={() => handleCopyAlias(a.address)}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-gh-canvas-inset border border-gh-border text-xs text-gh-text-muted hover:text-gh-accent hover:border-gh-accent/40 transition-colors"
+                          title="点击复制别名邮箱"
+                        >
+                          <span className="text-gh-text-secondary">#</span>
+                          <span className="font-mono">{a.address}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <Input
+                      value={newAlias}
+                      onChange={(e) => setNewAlias(e.target.value)}
+                      placeholder="alias@domain.com"
+                      className="flex-1"
+                    />
+                    <Button variant="outline" onClick={handleAddAlias} disabled={!newAlias}>
+                      <IconPlus size={12} /> 添加
+                    </Button>
+                  </div>
                 </div>
-              )}
+
+                {/* 标签 */}
+                <div>
+                  <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
+                    标签
+                  </label>
+                  <div className="flex gap-2 mb-2">
+                    <Input
+                      value={newTagName}
+                      onChange={(e) => setNewTagName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleCreateTag();
+                        }
+                      }}
+                      placeholder="输入新标签名称"
+                      className="flex-1"
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={handleCreateTag}
+                      disabled={!newTagName.trim() || creatingTag}
+                    >
+                      {creatingTag && <Spin size="sm" />}
+                      <IconPlus size={12} /> 新建
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableTags.length === 0 ? (
+                      <div className="text-xs text-gh-text-secondary">
+                        暂无标签，输入名称后新建。
+                      </div>
+                    ) : (
+                      availableTags.map((t) => {
+                        const active = tagIds.includes(t.id);
+                        return (
+                          <button
+                            key={t.id}
+                            onClick={() =>
+                              setTagIds(
+                                active ? tagIds.filter((x) => x !== t.id) : [...tagIds, t.id],
+                              )
+                            }
+                            className={`px-2.5 py-1 text-xs font-medium rounded-full border transition-all ${
+                              active
+                                ? "border-transparent"
+                                : "border-gh-border text-gh-text-muted hover:border-gh-text-muted"
+                            }`}
+                            style={
+                              active
+                                ? {
+                                    background: t.color + "20",
+                                    borderColor: t.color + "50",
+                                    color: t.color,
+                                  }
+                                : undefined
+                            }
+                          >
+                            {active && <IconCheck size={11} className="mr-1 inline-block" />}
+                            {t.name}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {activeTab === "credentials" && (
+              <>
+                {email.email_account_id ? (
+                  <>
+                    {isGmail && (
+                      <GoogleOAuthControls
+                        accountId={email.email_account_id}
+                        email={email.address}
+                        onAuthorized={handleGoogleAuthorized}
+                      />
+                    )}
+
+                    {/* 状态 */}
+                    <OptionSelect
+                      label="状态"
+                      value={credStatus}
+                      onChange={setCredStatus}
+                      options={[
+                        { value: "active", label: "正常" },
+                        { value: "inactive", label: "停用" },
+                      ]}
+                    />
+
+                    {/* 凭证信息 */}
+                    <div className="pt-3 border-t border-gh-border">
+                      <label className="text-xs font-semibold text-gh-text-muted block mb-3">
+                        凭证信息
+                      </label>
+                      <div className="space-y-2">
+                        {/* 密码 - 带显隐切换 */}
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-gh-text-muted">
+                            {isOutlook ? "密码" : "IMAP 授权码 / 应用密码"}
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={showPwd ? "text" : "password"}
+                              value={credPwd}
+                              onChange={(e) => setCredPwd(e.target.value)}
+                              placeholder={isOutlook ? "Outlook 密码" : "IMAP 授权码或应用密码"}
+                              className="w-full bg-gh-canvas-inset border border-gh-border rounded-md pl-3 pr-10 py-1.5 text-sm text-gh-text font-mono placeholder:text-gh-text-secondary focus:outline-hidden focus:border-gh-accent focus:ring-1 focus:ring-gh-accent/50 transition-colors"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPwd(!showPwd)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-sm text-gh-text-muted hover:text-gh-text transition-colors"
+                              title={showPwd ? "隐藏密码" : "显示密码"}
+                            >
+                              {showPwd ? (
+                                <svg
+                                  width="16"
+                                  height="16"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                  <line x1="1" y1="1" x2="23" y2="23" />
+                                </svg>
+                              ) : (
+                                <svg
+                                  width="16"
+                                  height="16"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                  <circle cx="12" cy="12" r="3" />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                        {isGmail && (
+                          <p className="text-[11px] text-gh-text-secondary leading-relaxed">
+                            Gmail 应用专用密码为 16 位（如 abcd efgh ijkl mnop），粘贴时可带空格，
+                            无需手动去空格；它不会像 OAuth Token 一样过期。
+                          </p>
+                        )}
+                        {isOutlook && (
+                          <>
+                            <Field label="Client ID">
+                              <Input
+                                value={credCid}
+                                onChange={(e) => setCredCid(e.target.value)}
+                                placeholder="OAuth Client ID"
+                              />
+                            </Field>
+                            <div>
+                              <label className="text-xs font-medium text-gh-text-muted block mb-1.5">
+                                Refresh Token（不填写则不更新）
+                              </label>
+                              {(settingsAccount?.has_refresh_token ||
+                                settingsAccount?.refresh_token) && (
+                                <div className="mb-1.5 inline-flex items-center gap-1 text-[11px] text-gh-success">
+                                  <IconCheck size={11} /> Refresh Token 已安全保存，页面不会回显
+                                </div>
+                              )}
+                              <textarea
+                                value={credRtk}
+                                onChange={(e) => setCredRtk(e.target.value)}
+                                placeholder="OAuth Refresh Token"
+                                rows={3}
+                                className="w-full bg-gh-canvas-inset border border-gh-border rounded-md px-3 py-2 text-sm text-gh-text font-mono focus:outline-hidden focus:border-gh-accent"
+                              />
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center py-8 text-gh-text-muted text-sm">
+                    该邮箱没有关联的账户，无法管理凭证
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        <DialogFooter>
+          {
+            <>
+              <Button variant="ghost" onClick={onClose}>
+                取消
+              </Button>
+              <Button disabled={loading} variant="default" onClick={handleSave}>
+                {loading && <Spin size="sm" />}
+                保存
+              </Button>
             </>
-          )}
-        </div>
-      )}
-    </Modal>
+          }
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -4082,7 +4188,7 @@ const SSEProgressBar: React.FC<{
             {recentItems.map((item, i) => (
               <span
                 key={`${item.email}-${i}`}
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono ${
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[11px] font-mono ${
                   item.success
                     ? "bg-gh-success/10 text-gh-success border border-gh-success/20"
                     : "bg-gh-danger/10 text-gh-danger border border-gh-danger/20"
@@ -4126,93 +4232,103 @@ const RefreshConfirmModal: React.FC<{
       : "以下上次刷新失败的账户将被重新刷新。";
 
   return (
-    <Modal
+    <Dialog
       open={open}
-      onClose={onCancel}
-      title={title}
-      size="lg"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onCancel} disabled={loading}>
-            取消
-          </Button>
-          <Button
-            variant="primary"
-            onClick={onConfirm}
-            loading={loading}
-            disabled={loading || accounts.length === 0}
-          >
-            确认刷新 ({accounts.length})
-          </Button>
-        </>
-      }
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
     >
-      <div className="space-y-3">
-        <p className="text-sm text-gh-text-secondary">{description}</p>
+      <DialogContent
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl"
+        aria-describedby={undefined}
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <p className="text-sm text-gh-text-secondary">{description}</p>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <svg className="animate-spin h-6 w-6 text-gh-accent" viewBox="0 0 24 24" fill="none">
-              <circle
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="3"
-                className="opacity-25"
-              />
-              <path d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor" />
-            </svg>
-            <span className="ml-2 text-sm text-gh-text-secondary">正在获取账户列表…</span>
-          </div>
-        ) : accounts.length === 0 ? (
-          <div className="text-center py-8 text-gh-text-secondary text-sm">
-            <IconMail size={32} className="mx-auto mb-2 opacity-30" />
-            {mode === "all" ? "没有需要刷新的账户" : "没有刷新失败的账户"}
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-3 text-xs text-gh-text-secondary px-1">
-              <span>
-                共 <span className="text-gh-text font-semibold">{accounts.length}</span>{" "}
-                个账户待刷新
-              </span>
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <svg className="animate-spin h-6 w-6 text-gh-accent" viewBox="0 0 24 24" fill="none">
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  className="opacity-25"
+                />
+                <path d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor" />
+              </svg>
+              <span className="ml-2 text-sm text-gh-text-secondary">正在获取账户列表…</span>
             </div>
-            <div className="max-h-64 overflow-y-auto border border-gh-border rounded-lg">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-gh-canvas-subtle">
-                  <tr className="border-b border-gh-border text-left text-xs text-gh-text-muted">
-                    <th className="px-3 py-2 font-medium">邮箱</th>
-                    <th className="px-3 py-2 font-medium w-16">服务商</th>
-                    {mode === "failed" && <th className="px-3 py-2 font-medium">上次错误</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {accounts.map((a) => (
-                    <tr key={a.id} className="border-b border-gh-border/50 hover:bg-gh-border/20">
-                      <td className="px-3 py-2 font-mono text-xs text-gh-text truncate max-w-56">
-                        {a.email}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-gh-text-secondary">
-                        {a.provider || "—"}
-                      </td>
-                      {mode === "failed" && (
-                        <td
-                          className="px-3 py-2 text-xs text-gh-danger truncate max-w-48"
-                          title={a.last_error}
-                        >
-                          {a.last_error || "—"}
-                        </td>
-                      )}
+          ) : accounts.length === 0 ? (
+            <div className="text-center py-8 text-gh-text-secondary text-sm">
+              <IconMail size={32} className="mx-auto mb-2 opacity-30" />
+              {mode === "all" ? "没有需要刷新的账户" : "没有刷新失败的账户"}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-3 text-xs text-gh-text-secondary px-1">
+                <span>
+                  共 <span className="text-gh-text font-semibold">{accounts.length}</span>{" "}
+                  个账户待刷新
+                </span>
+              </div>
+              <div className="max-h-64 overflow-y-auto border border-gh-border rounded-lg">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 bg-gh-canvas-subtle">
+                    <tr className="border-b border-gh-border text-left text-xs text-gh-text-muted">
+                      <th className="px-3 py-2 font-medium">邮箱</th>
+                      <th className="px-3 py-2 font-medium w-16">服务商</th>
+                      {mode === "failed" && <th className="px-3 py-2 font-medium">上次错误</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </Modal>
+                  </thead>
+                  <tbody>
+                    {accounts.map((a) => (
+                      <tr key={a.id} className="border-b border-gh-border/50 hover:bg-gh-border/20">
+                        <td className="px-3 py-2 font-mono text-xs text-gh-text truncate max-w-56">
+                          {a.email}
+                        </td>
+                        <td className="px-3 py-2 text-xs text-gh-text-secondary">
+                          {a.provider || "—"}
+                        </td>
+                        {mode === "failed" && (
+                          <td
+                            className="px-3 py-2 text-xs text-gh-danger truncate max-w-48"
+                            title={a.last_error}
+                          >
+                            {a.last_error || "—"}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+        <DialogFooter>
+          {
+            <>
+              <Button variant="ghost" onClick={onCancel} disabled={loading}>
+                取消
+              </Button>
+              <Button
+                variant="default"
+                onClick={onConfirm}
+                disabled={loading || accounts.length === 0 || loading}
+              >
+                {loading && <Spin size="sm" />}
+                确认刷新 ({accounts.length})
+              </Button>
+            </>
+          }
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 
@@ -4232,7 +4348,7 @@ export const Accounts: React.FC = () => {
   const [refreshPreviewLoading, setRefreshPreviewLoading] = useState(false);
   const [showTemp, setShowTemp] = useState(false); // 临时邮箱可见性: 侧边栏计数与列表共用
   const { emails, accounts, groups, refreshAccounts, refreshEmails } = useApp();
-  const { toast } = useToast();
+
   const refreshTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 轻量轮询分组 token 索引: 页面可见时定时刷新, 隐藏时暂停;
@@ -4271,7 +4387,7 @@ export const Accounts: React.FC = () => {
       refreshTimeoutRef.current = setTimeout(
         () => {
           setRefreshRunning(false);
-          toast("刷新超时（服务器可能已断开），请重试", "error");
+          toast.error("刷新超时（服务器可能已断开），请重试");
         },
         10 * 60 * 1000,
       ); // 10 分钟超时
@@ -4282,7 +4398,7 @@ export const Accounts: React.FC = () => {
         refreshTimeoutRef.current = null;
       }
     };
-  }, [refreshRunning, toast]);
+  }, [refreshRunning]);
 
   // 当选中的邮箱被删除时清空
   useEffect(() => {
@@ -4350,7 +4466,7 @@ export const Accounts: React.FC = () => {
         );
       }
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
       setRefreshConfirm(null);
     } finally {
       setRefreshPreviewLoading(false);
@@ -4366,11 +4482,11 @@ export const Accounts: React.FC = () => {
         ids.map((id) => api.organizeUsableEmail(id, { group_id: bulkGroupId || null })),
       );
       await refreshEmails();
-      toast(`已更新 ${ids.length} 个邮箱的分组`, "success");
+      toast.success(`已更新 ${ids.length} 个邮箱的分组`);
       setSelectedEmailIds(new Set());
       setBulkGroupOpen(false);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setBulkLoading(false);
     }
@@ -4386,7 +4502,7 @@ export const Accounts: React.FC = () => {
         (email) => !!email.email_account_id && !currentPoolIds.has(email.id),
       );
       if (candidates.length === 0) {
-        toast("选中的邮箱都已在邮箱池，或没有关联账户", "info");
+        toast.info("选中的邮箱都已在邮箱池，或没有关联账户");
         return;
       }
       const results = await Promise.allSettled(
@@ -4396,12 +4512,12 @@ export const Accounts: React.FC = () => {
       const failed = results.length - success;
       await refreshPoolEmailIds();
       if (success > 0) {
-        toast(`已加入邮箱池 ${success} 个邮箱`, failed > 0 ? "info" : "success");
+        toast[failed > 0 ? "info" : "success"](`已加入邮箱池 ${success} 个邮箱`);
         setSelectedEmailIds(new Set());
       }
-      if (failed > 0) toast(`${failed} 个邮箱加入失败或已存在`, "error");
+      if (failed > 0) toast.error(`${failed} 个邮箱加入失败或已存在`);
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setBulkLoading(false);
     }
@@ -4421,16 +4537,15 @@ export const Accounts: React.FC = () => {
         if (e.type === "complete") {
           setRefreshRunning(false);
           setRefreshProgress(null);
-          toast(
+          toast[(e.failed ?? 0) > 0 ? "error" : "success"](
             `刷新完成: 成功 ${e.success ?? 0}, 失败 ${e.failed ?? 0}`,
-            (e.failed ?? 0) > 0 ? "error" : "success",
           );
           refreshAccounts();
           refreshEmails();
         }
       });
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
       setRefreshRunning(false);
     }
   };
@@ -4449,9 +4564,8 @@ export const Accounts: React.FC = () => {
           if (e.type === "complete") {
             setRefreshRunning(false);
             setRefreshProgress(null);
-            toast(
+            toast[(e.failed ?? 0) > 0 ? "error" : "success"](
               `刷新完成: 成功 ${e.success ?? 0}, 失败 ${e.failed ?? 0}`,
-              (e.failed ?? 0) > 0 ? "error" : "success",
             );
             setSelectedEmailIds(new Set());
             refreshAccounts();
@@ -4460,7 +4574,7 @@ export const Accounts: React.FC = () => {
         },
       );
     } catch (err: any) {
-      toast(err.message, "error");
+      toast.error(err.message);
       setRefreshRunning(false);
     }
   };
@@ -4478,7 +4592,7 @@ export const Accounts: React.FC = () => {
         actions={
           <div className="flex items-center gap-1.5">
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               onClick={() => openRefreshConfirm("all")}
               disabled={refreshRunning}
@@ -4487,7 +4601,7 @@ export const Accounts: React.FC = () => {
               <IconRefresh size={14} /> 刷新全部
             </Button>
             <Button
-              variant="secondary"
+              variant="outline"
               size="sm"
               onClick={() => openRefreshConfirm("failed")}
               disabled={refreshRunning}
@@ -4498,7 +4612,7 @@ export const Accounts: React.FC = () => {
             {selectedEmailIds.size > 0 && (
               <>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   onClick={() => {
                     setBulkGroupId(
@@ -4513,7 +4627,7 @@ export const Accounts: React.FC = () => {
                   <IconTag size={14} /> 分组选中 ({selectedEmailIds.size})
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   onClick={handleBulkAddToPool}
                   disabled={bulkLoading}
@@ -4522,7 +4636,7 @@ export const Accounts: React.FC = () => {
                 </Button>
                 {selectedAccountIds.length > 0 && (
                   <Button
-                    variant="primary"
+                    variant="default"
                     size="sm"
                     onClick={handleRefreshSelected}
                     disabled={refreshRunning}
@@ -4554,41 +4668,56 @@ export const Accounts: React.FC = () => {
         onCancel={() => setRefreshConfirm(null)}
       />
 
-      <Modal
+      <Dialog
         open={bulkGroupOpen}
-        onClose={() => setBulkGroupOpen(false)}
-        title="批量分组"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setBulkGroupOpen(false)} disabled={bulkLoading}>
-              取消
-            </Button>
-            <Button
-              variant="primary"
-              onClick={handleBulkGroup}
-              loading={bulkLoading}
-              disabled={selectedEmailIds.size === 0}
-            >
-              更新分组 ({selectedEmailIds.size})
-            </Button>
-          </>
-        }
+        onOpenChange={(open) => {
+          if (!open) setBulkGroupOpen(false);
+        }}
       >
-        <div className="space-y-3">
-          <p className="text-sm text-gh-text-secondary">
-            将选中的 {selectedEmailIds.size} 个邮箱移动到目标分组。
-          </p>
-          <Select
-            label="目标分组"
-            value={bulkGroupId}
-            onChange={(v) => setBulkGroupId(v ? Number(v) : "")}
-            options={[
-              { value: "", label: "无分组" },
-              ...groups.map((g) => ({ value: g.id, label: g.name })),
-            ]}
-          />
-        </div>
-      </Modal>
+        <DialogContent
+          className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>批量分组</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-gh-text-secondary">
+              将选中的 {selectedEmailIds.size} 个邮箱移动到目标分组。
+            </p>
+            <OptionSelect
+              label="目标分组"
+              value={bulkGroupId}
+              onChange={(v) => setBulkGroupId(v ? Number(v) : "")}
+              options={[
+                { value: "", label: "无分组" },
+                ...groups.map((g) => ({ value: g.id, label: g.name })),
+              ]}
+            />
+          </div>
+          <DialogFooter>
+            {
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={() => setBulkGroupOpen(false)}
+                  disabled={bulkLoading}
+                >
+                  取消
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={handleBulkGroup}
+                  disabled={selectedEmailIds.size === 0 || bulkLoading}
+                >
+                  {bulkLoading && <Spin size="sm" />}
+                  更新分组 ({selectedEmailIds.size})
+                </Button>
+              </>
+            }
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <GroupSidebar

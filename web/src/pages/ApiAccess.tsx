@@ -1,5 +1,7 @@
+import { Card } from "@hx/ui/ui/card";
 import { motion } from "framer-motion";
 import React, { useState } from "react";
+import { toast } from "sonner";
 import {
   IconCheck,
   IconCode,
@@ -10,8 +12,6 @@ import {
   IconShield,
 } from "../components/icons";
 import { Topbar } from "../components/layout";
-import { Button, Card } from "../components/ui/Primitives";
-import { useToast } from "../components/ui/Toast";
 import { copyToClipboard } from "../utils/clipboard";
 
 interface EndpointRowProps {
@@ -30,7 +30,7 @@ const methodColor: Record<string, string> = {
 const EndpointRow: React.FC<EndpointRowProps> = ({ method, path, desc }) => (
   <div className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-gh-border/30 transition-colors group">
     <span
-      className={`text-[10px] font-bold px-1.5 py-0.5 rounded border font-mono ${methodColor[method]}`}
+      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm border font-mono ${methodColor[method]}`}
     >
       {method}
     </span>
@@ -40,7 +40,6 @@ const EndpointRow: React.FC<EndpointRowProps> = ({ method, path, desc }) => (
 );
 
 const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, language = "bash" }) => {
-  const { toast } = useToast();
   const [copied, setCopied] = useState(false);
   return (
     <div className="relative rounded-lg border border-gh-border bg-gh-canvas-inset overflow-hidden">
@@ -50,10 +49,10 @@ const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, langua
           onClick={async () => {
             const copiedToClipboard = await copyToClipboard(code);
             if (!copiedToClipboard) {
-              toast("复制失败，请手动复制", "error");
+              toast.error("复制失败，请手动复制");
               return;
             }
-            toast("已复制", "success");
+            toast.success("已复制");
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
@@ -162,7 +161,7 @@ export const ApiAccess: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05 }}
                   >
-                    <Card className="p-4">
+                    <Card className="block py-0 p-4">
                       <item.icon size={20} style={{ color: item.color }} />
                       <div className="mt-2 font-semibold text-gh-text">{item.title}</div>
                       <div className="text-xs text-gh-text-secondary mt-1">{item.desc}</div>
