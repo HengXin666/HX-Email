@@ -38,6 +38,8 @@ class FallbackMailProvider:
 
     # ── MailboxProvider protocol ─────────────────────────────────────────
 
+    # Graph 路径没有 $skip: 取 skip+top 封再丢掉前 skip 封, 与 IMAP 分页一致
+    # 决策记录: .agents/notes/implemented/bug-fix/2026-12-30-email-list-single-paging.md
     def read_messages(
         self,
         email_account: EmailAccountMailbox,
@@ -48,9 +50,9 @@ class FallbackMailProvider:
     ) -> list[MailboxMessage | dict[str, object]]:
         """Fetch messages with Graph→IMAP fallback for Outlook accounts."""
         if email_account.provider in _OUTLOOK_PROVIDERS:
-            graph_msgs = self._try_graph_read(email_account, folder=folder, top=top)
+            graph_msgs = self._try_graph_read(email_account, folder=folder, top=skip + top)
             if graph_msgs is not None:
-                return graph_msgs  # type: ignore[return-value]
+                return graph_msgs[skip:]  # type: ignore[return-value]
         return self._imap.read_messages(  # type: ignore[return-value]
             email_account,
             folder=folder,

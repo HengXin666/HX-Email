@@ -59,6 +59,8 @@ def _resolve_method(account: EmailAccountMailbox, method: str | None) -> str:
     return method or ("graph" if account.provider in ("outlook", "hotmail") else "imap")
 
 
+# provider 已按 skip/top 分页, 这里不再切片; 多取 1 封判断 has_more
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-30-email-list-single-paging.md
 def fetch_emails(
     settings: Settings,
     mailbox_provider: MailboxProvider,
@@ -76,15 +78,13 @@ def fetch_emails(
 
     resolved_method = _resolve_method(account, method)
     raw_messages: list[Any] = mailbox_provider.read_messages(
-        account, folder=folder, skip=skip, top=top
+        account, folder=folder, skip=skip, top=top + 1
     )
-
-    all_messages: list[dict[str, object]] = []
-    for idx, raw in enumerate(raw_messages):
-        all_messages.append(_build_message_dict(coerce_message(raw), idx))
-
-    paged, has_more = _paginate(all_messages, skip, top)
-    return {"emails": paged, "method": resolved_method, "has_more": has_more}
+    paged: list[dict[str, object]] = [
+        _build_message_dict(coerce_message(raw), skip + idx)
+        for idx, raw in enumerate(raw_messages[:top])
+    ]
+    return {"emails": paged, "method": resolved_method, "has_more": len(raw_messages) > top}
 
 
 def get_email_detail(
