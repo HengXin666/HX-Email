@@ -1,8 +1,8 @@
 import { Checkbox } from "@hx/ui/ui/checkbox";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Textarea } from "@hx/ui/ui/textarea";
-import { OptionSelect } from "../../../components/OptionSelect";
 import { useApp } from "../../../store/AppContext";
 import type { Group, UsableEmail } from "../../../types";
 import { formatDateTimeFull, formatRelativeTime } from "../../../utils/time";
@@ -92,15 +92,16 @@ export function SettingsInfoTab({
           rows={3}
         />
       </Field>
-      <OptionSelect
-        label="分组"
-        value={form.groupId}
-        onChange={(v: string) => patch({ groupId: v ? Number(v) : "" })}
-        options={[
-          { value: "", label: "无分组" },
-          ...groups.map((g: Group) => ({ value: g.id, label: g.name })),
-        ]}
-      />
+      <Field label="分组">
+        <OptionSelect<number | "">
+          value={form.groupId}
+          onValueChange={(groupId) => patch({ groupId })}
+          options={[
+            { value: "", label: "无分组" },
+            ...groups.map((g: Group) => ({ value: g.id, label: g.name })),
+          ]}
+        />
+      </Field>
 
       <div className="space-y-3">
         {email.email_account_id ? (

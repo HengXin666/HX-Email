@@ -16,6 +16,8 @@
 @source "../node_modules/@hx/ui/dist/components/ui/input.js";
 @source "../node_modules/@hx/ui/dist/components/ui/item.js";
 @source "../node_modules/@hx/ui/dist/components/ui/label.js";
+@source "../node_modules/@hx/ui/dist/components/ui/option-select-model.js";
+@source "../node_modules/@hx/ui/dist/components/ui/option-select.js";
 @source "../node_modules/@hx/ui/dist/components/ui/pagination.js";
 @source "../node_modules/@hx/ui/dist/components/ui/progress.js";
 @source "../node_modules/@hx/ui/dist/components/ui/select.js";

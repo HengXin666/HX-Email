@@ -1,9 +1,10 @@
 import { Button } from "@hx/ui/ui/button";
 import { Chip, ChipGroup } from "@hx/ui/ui/chip-group";
+import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import type React from "react";
 import { IconClock, IconPlus, IconRefresh, IconSearch, IconTag } from "../../../components/icons";
-import { OptionSelect } from "../../../components/OptionSelect";
 import type { Group } from "../../../types";
 import { SORT_OPTIONS } from "../constants";
 import type { EmailSortOrder } from "../model/emails";
@@ -90,13 +91,14 @@ export function EmailListHeader(props: EmailListHeaderProps): React.JSX.Element 
             aria-label="搜索邮箱"
             leading={<IconSearch size={14} />}
           />
-          <OptionSelect
-            value={props.sortOrder}
-            onChange={(value: string) => props.onSortChange(value as EmailSortOrder)}
-            options={SORT_OPTIONS}
-            className="w-28 shrink-0"
-            selectClassName="h-8 text-xs"
-          />
+          <Field className="w-28 shrink-0">
+            <OptionSelect
+              value={props.sortOrder}
+              onValueChange={(value) => props.onSortChange(value as EmailSortOrder)}
+              options={SORT_OPTIONS}
+              className="h-8 w-full min-w-0 text-xs"
+            />
+          </Field>
         </div>
         <ChipGroup
           size="sm"

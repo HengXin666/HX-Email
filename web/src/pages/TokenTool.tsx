@@ -1,9 +1,10 @@
 import { Card, CardContent } from "@hx/ui/ui/card";
+import { Field } from "@hx/ui/ui/field";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@hx/ui/ui/tabs";
 import type React from "react";
 import { useMemo } from "react";
 import { IconActivity, IconCode, IconKey, IconLink } from "../components/icons";
-import { OptionSelect } from "../components/OptionSelect";
 import { useApp } from "../store/AppContext";
 import { ToolPage } from "./tools/shared/ToolPage";
 import { useQueryState } from "./tools/shared/useQueryState";
@@ -73,8 +74,7 @@ export const TokenTool: React.FC = () => {
     rememberTab(tab);
     query.update({ tab });
   };
-  const handleProviderChange = (value: string): void => {
-    const next: TokenProvider = value === "google" ? "google" : "microsoft";
+  const handleProviderChange = (next: TokenProvider): void => {
     rememberProvider(next);
     ms.resetFlow();
     query.update({ provider: next });
@@ -92,15 +92,16 @@ export const TokenTool: React.FC = () => {
       <div className="mx-auto max-w-5xl space-y-5">
         <Card>
           <CardContent>
-            <OptionSelect
-              label="OAuth 服务商"
-              value={provider}
-              onChange={handleProviderChange}
-              options={[
-                { value: "microsoft", label: "Microsoft Outlook" },
-                { value: "google", label: "Google Gmail" },
-              ]}
-            />
+            <Field label="OAuth 服务商">
+              <OptionSelect
+                value={provider}
+                onValueChange={handleProviderChange}
+                options={[
+                  { value: "microsoft", label: "Microsoft Outlook" },
+                  { value: "google", label: "Google Gmail" },
+                ]}
+              />
+            </Field>
           </CardContent>
         </Card>
 

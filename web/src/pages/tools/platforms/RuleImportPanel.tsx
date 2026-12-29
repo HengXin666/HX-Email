@@ -1,11 +1,11 @@
 import { Button } from "@hx/ui/ui/button";
 import { Field } from "@hx/ui/ui/field";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { Textarea } from "@hx/ui/ui/textarea";
 import React, { useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../../api/client";
-import { OptionSelect } from "../../../components/OptionSelect";
 import type { PlatformRuleInput } from "../../../types";
 import { errorText } from "./recognitionModel";
 
@@ -48,16 +48,17 @@ export const RuleImportPanel: React.FC<RuleImportPanelProps> = ({ onImported }) 
   return (
     <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
       <div className="flex items-end gap-2">
-        <OptionSelect
-          id="import-strategy"
-          label="导入策略"
-          value={strategy}
-          onChange={(value) => setStrategy(value as "skip" | "replace")}
-          options={[
-            { value: "skip", label: "跳过已存在" },
-            { value: "replace", label: "替换同名平台" },
-          ]}
-        />
+        <Field label="导入策略" htmlFor="import-strategy">
+          <OptionSelect<"skip" | "replace">
+            id="import-strategy"
+            value={strategy}
+            onValueChange={setStrategy}
+            options={[
+              { value: "skip", label: "跳过已存在" },
+              { value: "replace", label: "替换同名平台" },
+            ]}
+          />
+        </Field>
         <div className="flex-1" />
         <Button disabled={importing} size="sm" onClick={() => void handleImport()}>
           {importing && <Spin size="sm" />}

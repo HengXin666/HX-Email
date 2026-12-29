@@ -3,12 +3,13 @@ import { Badge } from "@hx/ui/ui/badge";
 import { Button } from "@hx/ui/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
 import { Empty, EmptyContent, EmptyTitle } from "@hx/ui/ui/empty";
+import { Field } from "@hx/ui/ui/field";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../../api/client";
 import { IconPlus, IconSearch } from "../../../components/icons";
-import { OptionSelect } from "../../../components/OptionSelect";
 import { useApp } from "../../../store/AppContext";
 import type { Platform, PlatformBinding } from "../../../types";
 import { PlatformLogo } from "../../impl/PlatformLogo";
@@ -64,15 +65,16 @@ function BindPlatformDialog({
           <DialogTitle>绑定平台</DialogTitle>
         </DialogHeader>
         <div className="space-y-2">
-          <OptionSelect
-            label="选择平台"
-            value={platformId}
-            onChange={(value: string) => setPlatformId(value ? Number(value) : "")}
-            options={[
-              { value: "", label: "请选择..." },
-              ...platforms.map((p: Platform) => ({ value: p.id, label: p.name })),
-            ]}
-          />
+          <Field label="选择平台">
+            <OptionSelect<number | "">
+              value={platformId}
+              onValueChange={setPlatformId}
+              options={[
+                { value: "", label: "请选择..." },
+                ...platforms.map((p: Platform) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+          </Field>
           {selected && (
             <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2">
               <PlatformLogo name={selected.name} size="sm" />

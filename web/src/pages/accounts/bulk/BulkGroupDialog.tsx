@@ -7,9 +7,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@hx/ui/ui/dialog";
+import { Field } from "@hx/ui/ui/field";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { useEffect, useState } from "react";
-import { OptionSelect } from "../../../components/OptionSelect";
 import { useApp } from "../../../store/AppContext";
 import type { Group } from "../../../types";
 
@@ -44,15 +45,16 @@ export function BulkGroupDialog({
           <DialogTitle>批量分组</DialogTitle>
           <DialogDescription>将选中的 {count} 个邮箱移动到目标分组。</DialogDescription>
         </DialogHeader>
-        <OptionSelect
-          label="目标分组"
-          value={groupId}
-          onChange={(v: string) => setGroupId(v ? Number(v) : "")}
-          options={[
-            { value: "", label: "无分组" },
-            ...groups.map((g: Group) => ({ value: g.id, label: g.name })),
-          ]}
-        />
+        <Field label="目标分组">
+          <OptionSelect<number | "">
+            value={groupId}
+            onValueChange={setGroupId}
+            options={[
+              { value: "", label: "无分组" },
+              ...groups.map((g: Group) => ({ value: g.id, label: g.name })),
+            ]}
+          />
+        </Field>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={loading}>
             取消

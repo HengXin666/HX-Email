@@ -4,12 +4,12 @@ import { Checkbox } from "@hx/ui/ui/checkbox";
 import { Chip, ChipGroup } from "@hx/ui/ui/chip-group";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import type React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "../../api/client";
 import { IconPlus } from "../../components/icons";
-import { OptionSelect } from "../../components/OptionSelect";
 import type {
   RouterDelivery,
   RouterDirection,
@@ -115,16 +115,16 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
           </Field>
         </div>
         <div className="flex flex-wrap items-end gap-4">
-          <OptionSelect
-            label="投递方式"
-            value={form.delivery}
-            onChange={(value) => setForm({ ...form, delivery: value as RouterDelivery })}
-            options={[
-              { value: "pull", label: "拉取 (长轮询 / SSE / WS)" },
-              { value: "webhook", label: "Webhook 推送" },
-            ]}
-            className="w-56"
-          />
+          <Field label="投递方式" className="w-56">
+            <OptionSelect<RouterDelivery>
+              value={form.delivery}
+              onValueChange={(delivery) => setForm({ ...form, delivery })}
+              options={[
+                { value: "pull", label: "拉取 (长轮询 / SSE / WS)" },
+                { value: "webhook", label: "Webhook 推送" },
+              ]}
+            />
+          </Field>
           {form.delivery === "webhook" && (
             <div className="flex-1 min-w-64">
               <Field label="Webhook 地址">
@@ -138,17 +138,17 @@ export const SubscriptionCreateForm: React.FC<Props> = ({ sources, onCreated }) 
           )}
         </div>
         <div className="flex flex-wrap items-end gap-4">
-          <OptionSelect
-            label="方向"
-            value={form.direction}
-            onChange={(value) => setForm({ ...form, direction: value as RouterDirection })}
-            options={[
-              { value: "inbound", label: "入站" },
-              { value: "outbound", label: "出站" },
-              { value: "both", label: "双向" },
-            ]}
-            className="w-32"
-          />
+          <Field label="方向" className="w-32">
+            <OptionSelect<RouterDirection>
+              value={form.direction}
+              onValueChange={(direction) => setForm({ ...form, direction })}
+              options={[
+                { value: "inbound", label: "入站" },
+                { value: "outbound", label: "出站" },
+                { value: "both", label: "双向" },
+              ]}
+            />
+          </Field>
           <Field orientation="horizontal" label="排除自己发的">
             <Checkbox
               checked={form.excludeSelf}

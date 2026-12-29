@@ -3,10 +3,10 @@ import { Checkbox } from "@hx/ui/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@hx/ui/ui/dialog";
 import { Field } from "@hx/ui/ui/field";
 import { Input } from "@hx/ui/ui/input";
+import { OptionSelect } from "@hx/ui/ui/option-select";
 import { Spin } from "@hx/ui/ui/spin";
 import { Textarea } from "@hx/ui/ui/textarea";
 import { useEffect, useState } from "react";
-import { OptionSelect } from "../../../components/OptionSelect";
 import { useApp } from "../../../store/AppContext";
 import type { Group } from "../../../types";
 import { GoogleOAuthCreatePath } from "../../impl/GoogleOAuthCreatePath";
@@ -105,31 +105,34 @@ export function AddEmailDialog({
               progress={job.progress}
             />
           )}
-          <OptionSelect
-            label="分组"
-            value={groupId}
-            onChange={(value: string) => setGroupId(value ? Number(value) : "")}
-            options={[
-              { value: "", label: "无分组" },
-              ...groups.map((g: Group) => ({ value: g.id, label: g.name })),
-            ]}
-          />
-          <OptionSelect
-            label="服务商"
-            value={provider}
-            onChange={(value: string) => {
-              setProvider(value);
-              setResult(null);
-            }}
-            options={IMPORT_PROVIDER_OPTIONS}
-          />
-          {isGmail && (
-            <OptionSelect
-              label="Gmail 接入方式"
-              value={gmailMethod}
-              onChange={(value: string) => setGmailMethod(value as GmailMethod)}
-              options={GMAIL_METHOD_OPTIONS}
+          <Field label="分组">
+            <OptionSelect<number | "">
+              value={groupId}
+              onValueChange={setGroupId}
+              options={[
+                { value: "", label: "无分组" },
+                ...groups.map((g: Group) => ({ value: g.id, label: g.name })),
+              ]}
             />
+          </Field>
+          <Field label="服务商">
+            <OptionSelect
+              value={provider}
+              onValueChange={(value) => {
+                setProvider(value);
+                setResult(null);
+              }}
+              options={IMPORT_PROVIDER_OPTIONS}
+            />
+          </Field>
+          {isGmail && (
+            <Field label="Gmail 接入方式">
+              <OptionSelect
+                value={gmailMethod}
+                onValueChange={(value) => setGmailMethod(value as GmailMethod)}
+                options={GMAIL_METHOD_OPTIONS}
+              />
+            </Field>
           )}
           {isGmail && gmailMethod === "app-password" && (
             <div className="space-y-1.5 rounded-md border bg-muted px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
