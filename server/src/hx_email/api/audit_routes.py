@@ -39,12 +39,14 @@ def register_audit_middleware(app: FastAPI, settings: Settings) -> None:
         return response
 
 
+# limit 1..200, offset >= 0, 与 refresh-logs 一致
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-list-limit-bounds.md
 def register_audit_routes(router: APIRouter, settings: Settings) -> None:
     @router.get("/audit-logs")
     def list_audit_logs(
         authorization: Annotated[str | None, Header()] = None,
-        limit: int = Query(50),
-        offset: int = Query(0),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
         action: str | None = Query(None),
         resource_type: str | None = Query(None),
         user_id: int | None = Query(None),

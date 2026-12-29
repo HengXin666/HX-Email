@@ -19,7 +19,7 @@ from hx_email.server.mail.email_accounts import (
     deactivate_email_account,
     get_email_account,
 )
-from hx_email.server.mail.imap.impl.address_guard import validate_proxy_host
+from hx_email.server.mail.imap.impl.address_guard import validate_mail_host
 from hx_email.server.mail.impl.accounts import (
     delete_email_account,
     delete_email_account_by_email,
@@ -32,6 +32,10 @@ from hx_email.server.mail.impl.accounts.account_helpers import InvalidPrimaryAdd
 from hx_email.server.mail.impl.patrol.options import assert_group_allows_provider
 
 
+# 空密码 = 不修改 (只写语义)
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-account-password-write-only.md
+# imap_host 报错写明邮件服务器
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-mail-host-error-wording.md
 def register_email_account_routes(router: APIRouter, settings: Settings) -> None:
     @router.post("/email-accounts", status_code=status.HTTP_201_CREATED)
     def create_email_account(
@@ -190,7 +194,7 @@ def register_email_account_routes(router: APIRouter, settings: Settings) -> None
         user = require_user(settings, authorization)
         if payload.imap_host is not None and payload.imap_host.strip():
             try:
-                validate_proxy_host(payload.imap_host)
+                validate_mail_host(payload.imap_host)
             except ValueError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from error
         if payload.group_id is not None:
@@ -212,7 +216,7 @@ def register_email_account_routes(router: APIRouter, settings: Settings) -> None
                 user.id,
                 account_id,
                 email=payload.email,
-                password=payload.password,
+                password=payload.password or None,
                 client_id=payload.client_id,
                 refresh_token=payload.refresh_token,
                 group_id=payload.group_id,

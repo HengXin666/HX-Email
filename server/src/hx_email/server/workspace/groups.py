@@ -1,3 +1,4 @@
+import sqlite3
 from dataclasses import dataclass
 from sqlite3 import Connection
 from typing import Any
@@ -6,6 +7,18 @@ from hx_email.config import Settings
 from hx_email.database import connect
 from hx_email.server.auth import require_inserted_id
 from hx_email.server.settings_service import get_setting
+
+
+class DuplicateGroupNameError(Exception):
+    pass
+
+
+class DuplicateTagNameError(Exception):
+    pass
+
+
+GROUP_NAME_TAKEN: str = "分组名称已存在"
+TAG_NAME_TAKEN: str = "标签名称已存在"
 
 
 @dataclass(frozen=True)
@@ -27,6 +40,8 @@ class Tag:
     color: str
 
 
+# 重名 -> 409, 不让 IntegrityError 冒成 500
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-duplicate-group-tag-name-409.md
 def create_group(
     settings: Settings,
     user_id: int,
@@ -43,26 +58,29 @@ def create_group(
         notify_enabled = get_setting(settings, "group_default_notify_enabled", "true") == "true"
     if polling_enabled is None:
         polling_enabled = get_setting(settings, "group_default_polling_enabled", "true") == "true"
-    with connect(settings) as connection:
-        next_order: int = next_sort_order(connection, user_id)
-        cursor = connection.execute(
-            """
-            INSERT INTO groups
-                (user_id, name, color, proxy_url, notify_enabled, polling_enabled, sort_order,
-                 allowed_provider)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                user_id,
-                name,
-                color,
-                proxy_url,
-                int(notify_enabled),
-                int(polling_enabled),
-                next_order,
-                allowed_provider,
-            ),
-        )
+    try:
+        with connect(settings) as connection:
+            next_order: int = next_sort_order(connection, user_id)
+            cursor = connection.execute(
+                """
+                INSERT INTO groups
+                    (user_id, name, color, proxy_url, notify_enabled, polling_enabled, sort_order,
+                     allowed_provider)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    name,
+                    color,
+                    proxy_url,
+                    int(notify_enabled),
+                    int(polling_enabled),
+                    next_order,
+                    allowed_provider,
+                ),
+            )
+    except sqlite3.IntegrityError as error:
+        raise DuplicateGroupNameError(GROUP_NAME_TAKEN) from error
     return Group(
         id=require_inserted_id(cursor.lastrowid),
         name=name,
@@ -76,11 +94,14 @@ def create_group(
 
 
 def create_tag(settings: Settings, user_id: int, name: str, color: str) -> Tag:
-    with connect(settings) as connection:
-        cursor = connection.execute(
-            "INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)",
-            (user_id, name, color),
-        )
+    try:
+        with connect(settings) as connection:
+            cursor = connection.execute(
+                "INSERT INTO tags (user_id, name, color) VALUES (?, ?, ?)",
+                (user_id, name, color),
+            )
+    except sqlite3.IntegrityError as error:
+        raise DuplicateTagNameError(TAG_NAME_TAKEN) from error
     return Tag(id=require_inserted_id(cursor.lastrowid), name=name, color=color)
 
 
@@ -168,29 +189,32 @@ def update_group(
     polling_enabled: bool | None = None,
     allowed_provider: str | None = None,
 ) -> Group | None:
-    with connect(settings) as connection:
-        row = connection.execute(
-            """
-            UPDATE groups
-            SET name = ?, color = ?, proxy_url = ?,
-                notify_enabled = COALESCE(?, notify_enabled),
-                polling_enabled = COALESCE(?, polling_enabled),
-                allowed_provider = COALESCE(?, allowed_provider)
-            WHERE id = ? AND user_id = ?
-            RETURNING id, name, color, proxy_url, notify_enabled, polling_enabled, sort_order,
-                      allowed_provider
-            """,
-            (
-                name,
-                color,
-                proxy_url,
-                None if notify_enabled is None else int(notify_enabled),
-                None if polling_enabled is None else int(polling_enabled),
-                None if allowed_provider is None else (allowed_provider or ""),
-                group_id,
-                user_id,
-            ),
-        ).fetchone()
+    try:
+        with connect(settings) as connection:
+            row = connection.execute(
+                """
+                UPDATE groups
+                SET name = ?, color = ?, proxy_url = ?,
+                    notify_enabled = COALESCE(?, notify_enabled),
+                    polling_enabled = COALESCE(?, polling_enabled),
+                    allowed_provider = COALESCE(?, allowed_provider)
+                WHERE id = ? AND user_id = ?
+                RETURNING id, name, color, proxy_url, notify_enabled, polling_enabled, sort_order,
+                          allowed_provider
+                """,
+                (
+                    name,
+                    color,
+                    proxy_url,
+                    None if notify_enabled is None else int(notify_enabled),
+                    None if polling_enabled is None else int(polling_enabled),
+                    None if allowed_provider is None else (allowed_provider or ""),
+                    group_id,
+                    user_id,
+                ),
+            ).fetchone()
+    except sqlite3.IntegrityError as error:
+        raise DuplicateGroupNameError(GROUP_NAME_TAKEN) from error
     if row is None:
         return None
     return Group(

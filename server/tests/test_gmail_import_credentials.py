@@ -86,7 +86,8 @@ def test_gmail_provider_import_stores_app_password_as_imap_password(tmp_path) ->
     assert account["provider"] == "gmail"
     assert account["imap_host"] == "imap.gmail.com"
     assert account["imap_port"] == 993
-    assert account["imap_password"] == "gmail-app-pass"
+    assert "imap_password" not in account
+    assert account["has_imap_password"] is True
     assert account["refresh_token"] == ""
 
 
@@ -110,7 +111,8 @@ def test_auto_import_stores_gmail_app_password_as_imap_password(tmp_path) -> Non
     assert imported["status"] == "done"
     assert imported["imported"] == 1
     assert account["provider"] == "gmail"
-    assert account["imap_password"] == "gmail-app-pass"
+    assert "imap_password" not in account
+    assert account["has_imap_password"] is True
     assert account["refresh_token"] == ""
 
 
@@ -173,7 +175,7 @@ def test_gmail_fetch_uses_legacy_refresh_token_app_password(tmp_path) -> None:
     assert "账户没有配置密码" not in result.json()["error"]
 
 
-def test_gmail_detail_exposes_legacy_refresh_token_app_password(tmp_path) -> None:
+def test_gmail_detail_flags_legacy_refresh_token_app_password(tmp_path) -> None:
     settings = Settings(data_dir=tmp_path, admin_username="admin", admin_password="admin")
     migrate(settings)
     client = TestClient(create_app(settings))
@@ -195,7 +197,7 @@ def test_gmail_detail_exposes_legacy_refresh_token_app_password(tmp_path) -> Non
     detail = client.get(f"{API}/email-accounts/{account.id}", headers=headers)
 
     assert detail.status_code == 200
-    assert detail.json()["imap_password"] == "legacy-gmail-app-pass"
+    assert "legacy-gmail-app-pass" not in detail.text
     assert detail.json()["has_imap_password"] is True
 
 

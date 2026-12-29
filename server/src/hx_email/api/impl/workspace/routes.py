@@ -22,6 +22,8 @@ from hx_email.server.mail.impl.patrol.options import (
     validate_allowed_provider as _validate_allowed_provider,
 )
 from hx_email.server.workspace.groups import (
+    DuplicateGroupNameError,
+    DuplicateTagNameError,
     create_group,
     create_tag,
     delete_group,
@@ -42,6 +44,8 @@ class _GroupIdsRequest(BaseModel):
     group_ids: list[int]
 
 
+# 重名 -> 409, 不让 IntegrityError 冒成 500
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-duplicate-group-tag-name-409.md
 def register_workspace_routes(router: APIRouter, settings: Settings) -> None:
     register_group_token_status_routes(router, settings)
 
@@ -67,16 +71,19 @@ def register_workspace_routes(router: APIRouter, settings: Settings) -> None:
             allowed_provider: str = _validate_allowed_provider(payload.allowed_provider)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
-        group = create_group(
-            settings,
-            user.id,
-            payload.name,
-            payload.color,
-            payload.proxy_url,
-            payload.notify_enabled,
-            payload.polling_enabled,
-            allowed_provider,
-        )
+        try:
+            group = create_group(
+                settings,
+                user.id,
+                payload.name,
+                payload.color,
+                payload.proxy_url,
+                payload.notify_enabled,
+                payload.polling_enabled,
+                allowed_provider,
+            )
+        except DuplicateGroupNameError as error:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
         return {
             "id": group.id,
             "name": group.name,
@@ -125,17 +132,20 @@ def register_workspace_routes(router: APIRouter, settings: Settings) -> None:
             allowed_provider: str = _validate_allowed_provider(payload.allowed_provider)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
-        group = update_group(
-            settings,
-            user.id,
-            group_id,
-            payload.name,
-            payload.color,
-            payload.proxy_url,
-            payload.notify_enabled,
-            payload.polling_enabled,
-            allowed_provider,
-        )
+        try:
+            group = update_group(
+                settings,
+                user.id,
+                group_id,
+                payload.name,
+                payload.color,
+                payload.proxy_url,
+                payload.notify_enabled,
+                payload.polling_enabled,
+                allowed_provider,
+            )
+        except DuplicateGroupNameError as error:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
         if group is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Group not found")
         return {
@@ -210,7 +220,10 @@ def register_workspace_routes(router: APIRouter, settings: Settings) -> None:
         authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, object]:
         user = require_user(settings, authorization)
-        tag = create_tag(settings, user.id, payload.name, payload.color)
+        try:
+            tag = create_tag(settings, user.id, payload.name, payload.color)
+        except DuplicateTagNameError as error:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
         return {"id": tag.id, "name": tag.name, "color": tag.color}
 
     @router.get("/tags")

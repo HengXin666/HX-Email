@@ -5,7 +5,7 @@ from hx_email.config import Settings
 from hx_email.database import connect, utc_now_iso
 from hx_email.security import decrypt_secret, encrypt_secret
 from hx_email.server.auth import require_inserted_id
-from hx_email.server.mail.imap.impl.address_guard import validate_proxy_host as validate_imap_host
+from hx_email.server.mail.imap.impl.address_guard import validate_mail_host as validate_imap_host
 from hx_email.server.mail.impl.accounts.account_helpers import (
     DuplicateUsableEmailError,
     InvalidAliasAddressError,  # re-exported
@@ -63,6 +63,8 @@ def has_active_email_account(settings: Settings, user_id: int, account_id: int) 
     return row is not None
 
 
+# imap_host 用 validate_mail_host, 报错写明邮件服务器
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-mail-host-error-wording.md
 def add_email_account(
     settings: Settings,
     user_id: int,

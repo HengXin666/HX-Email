@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 import anyio
@@ -73,6 +74,8 @@ class ActionRequest(BaseModel):
 
 # REST 与 MCP 调同一组 server/gateway 函数, 两个入口不会各自漂移
 # 决策记录: .agents/notes/implemented/feature/2026-11-06-router-gateway-facade.md
+# 启动恢复挂到 app.state.startup_hooks, 由 lifespan 执行
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-app-lifespan.md
 def register_gateway(app: FastAPI, api: APIRouter, settings: Settings) -> None:
     """Mount REST under ``/api/v1/router``, MCP at ``/mcp``, and the startup recovery."""
     register_gateway_rest_routes(api, settings)
@@ -82,7 +85,6 @@ def register_gateway(app: FastAPI, api: APIRouter, settings: Settings) -> None:
     register_mcp_route(app, settings)
     install_router_error_handler(app)
 
-    @app.on_event("startup")
     def recover_outbox() -> None:
         try:
             recover_after_restart(settings)
@@ -96,6 +98,9 @@ def register_gateway(app: FastAPI, api: APIRouter, settings: Settings) -> None:
         FEEDER.start(settings)
         QZONE_POLLER.start(settings)
         GITHUB_USER_POLLER.start(settings)
+
+    hooks: list[Callable[[], None]] = app.state.startup_hooks
+    hooks.append(recover_outbox)
 
 
 def register_gateway_rest_routes(router: APIRouter, settings: Settings) -> None:

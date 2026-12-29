@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, Header, HTTPException, Query, status
 
 from hx_email.api.dependencies import require_user
 from hx_email.api.schemas import UsableEmailCreate
@@ -36,6 +36,8 @@ from hx_email.server.mail.verification import (
 )
 
 
+# limit 1..200, offset >= 0, 与 refresh-logs 一致
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-29-list-limit-bounds.md
 def register_usable_email_routes(
     router: APIRouter,
     settings: Settings,
@@ -196,8 +198,8 @@ def register_usable_email_routes(
     def list_email_messages(
         usable_email_id: int,
         authorization: Annotated[str | None, Header()] = None,
-        limit: int = 100,
-        offset: int = 0,
+        limit: Annotated[int, Query(ge=1, le=200)] = 100,
+        offset: Annotated[int, Query(ge=0)] = 0,
     ) -> dict[str, object]:
         """List persisted email messages for a usable_email, newest first."""
         user = require_user(settings, authorization)
