@@ -40,18 +40,25 @@ def get_message_count(settings: Settings, usable_email_id: int) -> int:
     return row["cnt"] if row else 0
 
 
-def get_latest_message_uid(settings: Settings, email_account_id: int) -> str:
-    """Highest numeric UID seen for an account; drives incremental fetch."""
+# 每个 IMAP 文件夹是独立 UID 空间, 水位只能取同一文件夹 (issue #41)
+# 决策记录: .agents/notes/implemented/bug-fix/2026-12-30-inbox-uid-watermark-per-folder.md
+def get_latest_message_uid(
+    settings: Settings,
+    email_account_id: int,
+    folder: str = "inbox",
+) -> str:
+    """Highest numeric UID stored for one folder of an account; drives incremental fetch."""
     with connect(settings) as conn:
         row = conn.execute(
             """
             SELECT message_id FROM fetched_messages
             WHERE email_account_id = ?
+              AND folder = ?
               AND message_id != ''
               AND message_id NOT GLOB '*[^0-9]*'
             ORDER BY CAST(message_id AS INTEGER) DESC LIMIT 1
             """,
-            (email_account_id,),
+            (email_account_id, folder),
         ).fetchone()
     return str(row["message_id"]) if row is not None else ""
 
