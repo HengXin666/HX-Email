@@ -128,8 +128,8 @@ def test_inbox_uid_watermark_ignores_other_folder_uids(tmp_path):
                 """
                 INSERT INTO fetched_messages (
                     user_id, usable_email_id, email_account_id, from_address,
-                    recipient_address, subject, body, received_at, body_hash, folder
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    recipient_address, subject, body, received_at, body_hash, folder, message_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     1,
@@ -142,6 +142,7 @@ def test_inbox_uid_watermark_ignores_other_folder_uids(tmp_path):
                     "2026-07-04 10:00:00",
                     legacy_body_hash("Your code is 100100"),
                     folder,
+                    uid,
                 ),
             )
 
