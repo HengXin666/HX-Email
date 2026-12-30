@@ -13,7 +13,7 @@
     "typecheck": "tsc -b --pretty false && tsc --noEmit -p tsconfig.e2e.json --pretty false"
   },
   "dependencies": {
-    "@hx/ui": "https://github.com/HengXin666/HX-UI/releases/download/v2.31.0/hx-ui-2.31.0.tgz",
+    "@hx/ui": "file:vendor/hx-ui-2.31.0.tgz",
     "@vitejs/plugin-react": "^4.3.4",
     "framer-motion": "^12.41.0",
     "lucide-react": "^0.468.0",

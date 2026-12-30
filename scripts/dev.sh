@@ -40,6 +40,13 @@ echo "==> Starting backend at ${API_TARGET}"
 (cd "${ROOT_DIR}/server" && uv run uvicorn hx_email.app:app --host "${BACKEND_HOST}" --port "${BACKEND_PORT}" --reload) &
 backend_pid="$!"
 
+# lock 比上次安装新 (如 git pull 后) 就重装; 隐藏 lock 内容不同, 只能比 mtime
+web_lock="${ROOT_DIR}/web/node_modules/.package-lock.json"
+if [[ ! -f "${web_lock}" || "${ROOT_DIR}/web/package-lock.json" -nt "${web_lock}" ]]; then
+  echo "==> Installing web deps"
+  (cd "${ROOT_DIR}/web" && npm ci --no-audit --no-fund)
+fi
+
 echo "==> Starting frontend at http://${FRONTEND_HOST}:${FRONTEND_PORT}"
 (
   cd "${ROOT_DIR}/web"
