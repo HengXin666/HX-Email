@@ -6,11 +6,11 @@ launches a *detached helper container* through the mounted host docker socket:
 1. resolve this container's id and image (``docker inspect``),
 2. run ``docker run -d --volumes-from <self> <our-image>`` which mounts the
    same volumes (docker socket, compose dir, data dir) onto the helper,
-3. the helper executes ``docker compose pull`` + ``docker compose up -d``,
+3. the helper runs ``python -m hx_email.server.self_update.helper``: pinned pull,
+   :previous tag, database snapshot, health gate and rollback (see helper.py),
    so the update keeps running even after this container is recreated.
 """
 
-import json
 import shutil
 import socket
 import subprocess
@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from hx_email.config import Settings
+from hx_email.server.self_update.helper import release_tag
 
 HELPER_NAME_PREFIX: str = "hx-email-self-update"
 STATUS_FILE_NAME: str = "self_update_status.json"
@@ -32,6 +33,8 @@ class DockerConfig:
     compose_file: str
     image: str
     timeout_seconds: int
+    database: Path = Path("/data/hx_email.sqlite3")
+    status_file: Path = Path("/data") / STATUS_FILE_NAME
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,8 @@ def resolve_config(settings: Settings) -> DockerConfig:
         compose_file=settings.update_compose_file or default_file,
         image=settings.update_image,
         timeout_seconds=settings.update_timeout_seconds,
+        database=settings.database_path,
+        status_file=settings.data_dir.resolve() / STATUS_FILE_NAME,
     )
 
 
@@ -108,10 +113,9 @@ class DockerRunner:
                 "-w",
                 COMPOSE_DIR,
                 "--entrypoint",
-                "/bin/sh",
+                "python",
                 image,
-                "-c",
-                self._helper_script(target_version),
+                *self._helper_args(release_tag(target_version)),
             ],
             timeout=self._config.timeout_seconds,
         )
@@ -127,7 +131,9 @@ class DockerRunner:
         exit_code = int(wait.stdout.strip()) if wait.returncode == 0 and wait.stdout.strip() else -1
         if exit_code == 0:
             return UpdateOutcome(success=True, message="更新完成, 新版本已启动", output=output)
-        return UpdateOutcome(success=False, message=f"更新失败(exit {exit_code})", output=output)
+        return UpdateOutcome(
+            success=False, message=f"更新失败或已回滚 (exit {exit_code})", output=output
+        )
 
     def _resolve_image(self) -> str:
         probe = self._run_command(
@@ -175,23 +181,21 @@ class DockerRunner:
         for container_id in listing.stdout.split():
             self._run_command(["docker", "rm", "-f", container_id], timeout=15)
 
-    def _helper_script(self, target_version: str) -> str:
-        compose_file = f"{COMPOSE_DIR}/{self._config.compose_file}"
-        status_json = json.dumps(
-            {
-                "success": True,
-                "version": target_version,
-                "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            },
-            ensure_ascii=False,
-        )
-        return (
-            "set -e; "
-            f"docker compose -f {compose_file} --project-directory {COMPOSE_DIR} pull && "
-            f"docker compose -f {compose_file} --project-directory {COMPOSE_DIR} "
-            "up -d --remove-orphans && "
-            f"printf '%s' '{status_json}' > /data/{STATUS_FILE_NAME}"
-        )
+    def _helper_args(self, target_tag: str) -> list[str]:
+        return [
+            "-m",
+            "hx_email.server.self_update.helper",
+            "--target",
+            target_tag,
+            "--compose-file",
+            f"{COMPOSE_DIR}/{self._config.compose_file}",
+            "--project-dir",
+            COMPOSE_DIR,
+            "--database",
+            str(self._config.database),
+            "--status-file",
+            str(self._config.status_file),
+        ]
 
     def _run_command(self, args: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
         return subprocess.run(

@@ -12,6 +12,7 @@ from hx_email.server.self_update.docker import (
     DockerRunner,
     UpdateOutcome,
 )
+from hx_email.server.self_update.helper import release_tag
 
 
 @dataclass
@@ -66,6 +67,10 @@ class SelfUpdateService:
         reason: str = self._runner.availability_reason()
         if reason:
             raise RuntimeError(reason)
+        try:
+            release_tag(target_version)
+        except ValueError as error:
+            raise RuntimeError(str(error)) from error
         with self._lock:
             if self._state.running:
                 return self.status()
