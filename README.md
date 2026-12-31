@@ -258,10 +258,10 @@ docker compose -f docker-compose.bridge.yml up -d --build
 登录后进入「设置 → 系统状态」：
 
 1. 点击「获取更新公告」或打开页面时自动检查，若发现新版本会显示更新提示（更新公告来自 GitHub Releases）；
-2. 点击「立即更新」并确认，系统会自动拉取最新镜像并重建容器，服务短暂中断后自动恢复；
+2. 点击「立即更新」并确认，系统按公告里的版本号拉取 `vX.Y.Z` 镜像（不拉 `latest`），先备份数据库再重建容器；新版没通过健康检查会自动恢复备份并切回上一版；
 3. 更新完成后页面自动刷新，显示新的版本号。
 
-该功能由后端通过宿主机 Docker socket 执行 `docker compose pull` + `docker compose up -d` 完成（更新容器独立于当前容器运行，重建过程中不会中断）。compose 文件默认挂载了 `/var/run/docker.sock` 与 `./:/compose` 并默认启用 `HX_EMAIL_UPDATE_ENABLED=true`。
+该功能由后端通过宿主机 Docker socket 启动一个独立的更新容器完成（重建过程中不会中断）。流程、快照位置和手动回滚见 [docs/UPGRADE.md](docs/UPGRADE.md)。compose 文件默认挂载了 `/var/run/docker.sock` 与 `./:/compose` 并默认启用 `HX_EMAIL_UPDATE_ENABLED=true`。
 
 > ⚠️ 安全提示：挂载 docker socket 等于把宿主机的 Docker 控制权交给容器内进程，仅建议在可信主机上使用。不需要该功能时，在 `.env` 设置 `HX_EMAIL_UPDATE_ENABLED=false` 并删除 compose 文件中对应的两行挂载即可。
 
