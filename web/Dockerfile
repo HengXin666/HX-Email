@@ -1,5 +1,6 @@
 # HX-Email frontend (Vite build -> nginx)
-FROM node:24-alpine AS build
+# 构建阶段固定在构建机原生平台: dist 是纯静态文件, 与目标平台无关; 在 QEMU 里跑 arm64 的 npm ci 会 Illegal instruction 卡死 (v0.12.0 发版超时)
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
