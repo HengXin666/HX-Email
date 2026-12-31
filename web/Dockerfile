@@ -1,5 +1,5 @@
 # HX-Email frontend (Vite build -> nginx)
-# 构建阶段固定在构建机原生平台, dist 与目标平台无关: .agents/notes/implemented/bug-fix/2027-01-01-web-image-build-on-native-platform.md
+# 构建阶段固定在构建机原生平台: dist 是纯静态文件, 与目标平台无关; 在 QEMU 里跑 arm64 的 npm ci 会 Illegal instruction 卡死 (v0.12.0 发版超时)
 FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 
 WORKDIR /app
