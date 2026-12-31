@@ -151,6 +151,7 @@ def test_legacy_key_rows_keep_their_capabilities(tmp_path: Path) -> None:
     migrate(settings)
     with connect(settings) as connection:
         connection.execute("ALTER TABLE router_api_keys DROP COLUMN scopes")
+        connection.execute("PRAGMA user_version = 11")  # 迁移链之前的版本都标 11
         user = connection.execute("SELECT id FROM users LIMIT 1").fetchone()
         connection.execute(
             "INSERT INTO router_api_keys (user_id, name, key_prefix, key_hash) VALUES (?, ?, ?, ?)",
