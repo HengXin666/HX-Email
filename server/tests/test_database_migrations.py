@@ -1,7 +1,7 @@
 import sqlite3
 
 from hx_email.config import Settings
-from hx_email.database import migrate
+from hx_email.database import SCHEMA_STEPS, migrate
 
 
 def test_migrate_creates_sqlite_database_in_configured_data_dir(tmp_path):
@@ -49,7 +49,7 @@ def test_migrate_creates_sqlite_database_in_configured_data_dir(tmp_path):
             row[1] for row in connection.execute("PRAGMA table_info(message_deliveries)").fetchall()
         }
 
-    assert version == 11
+    assert version == SCHEMA_STEPS[-1].version
     assert registration_enabled == "false"
     assert admin == (settings.admin_username, 1)
     assert {"provider", "primary_address", "status"}.issubset(email_accounts_columns)
@@ -101,6 +101,6 @@ def test_migrate_upgrades_v9_polling_and_delivery_schema(tmp_path) -> None:
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'message_deliveries'"
         ).fetchone()
 
-    assert version == 11
+    assert version == SCHEMA_STEPS[-1].version
     assert "polling_enabled" in group_columns
     assert delivery_table == ("message_deliveries",)
