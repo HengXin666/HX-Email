@@ -87,12 +87,17 @@ class Upgrader:
         images: dict[str, tuple[str, str]] = {svc: self._running_image(svc) for svc in SERVICES}
         old_tag: str = split_image(images[BACKEND][0])[1]
         result = UpgradeResult(False, False, "", target, old_tag, log=self._log)
+        if not images[BACKEND][1]:
+            result.message = "找不到正在运行的后端容器, 无法记录上一版, 未升级"
+            return result
         if not self._compose(["pull"], target):
             result.message = f"拉取 {target} 失败, 旧版保持运行"
             return result
         for repository, image_id in self._repositories(images):
             self._docker(["tag", image_id, f"{repository}:{PREVIOUS_TAG}"])
-        self._compose(["stop", BACKEND], old_tag)
+        if not self._compose(["stop", BACKEND], old_tag):
+            result.message = "停止后端失败, 未升级, 旧版保持运行"
+            return result
         snapshot: Path | None = None
         if self._plan.database.exists():
             snapshot = snapshot_file(

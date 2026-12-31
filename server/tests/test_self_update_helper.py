@@ -201,6 +201,17 @@ def test_unhealthy_release_rolls_back_image_and_data(tmp_path: Path) -> None:
     assert group_names(plan.database) == ["before-upgrade"]
 
 
+def test_missing_backend_container_refuses_upgrade(tmp_path: Path) -> None:
+    _, docker, plan = make_world(tmp_path, new_is_healthy=True)
+    docker.containers["backend"].id = ""
+    sleep, clock = fake_clock()
+
+    result = Upgrader(plan, docker, sleep, clock).upgrade()
+
+    assert not result.success and not result.rolled_back
+    assert not any("pull" in call for call in docker.calls)
+
+
 def test_release_tag_refuses_floating_tags() -> None:
     assert release_tag("v1.2.3") == "v1.2.3"
     assert release_tag("1.2.3") == "v1.2.3"
