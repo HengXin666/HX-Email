@@ -1,5 +1,6 @@
 # HX-Email frontend (Vite build -> nginx)
-FROM node:24-alpine AS build
+# 构建阶段固定在构建机原生平台, dist 与目标平台无关: .agents/notes/implemented/bug-fix/2027-01-01-web-image-build-on-native-platform.md
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
